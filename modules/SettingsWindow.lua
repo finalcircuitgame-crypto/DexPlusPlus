@@ -357,10 +357,16 @@ local function main()
 		AddSeperator("Decompiler")
 		AddText("If executor does not support decompile, it will use the fallback option.")
 		AddText("'getbytecode' is mandatory to use fallback decompilers.")
-		local decompilerOption = {"Konstant", "AdvancedDecompiler", "Shiny"}
+		local decompilerOption = {"Konstant", "AdvancedDecompiler", "Shiny", "LuaExpert"}
 		local decompiler = AddDropdown("Decompiler Fallback", decompilerOption, Settings.Decompiler.DecompilerFallback, false, 125)
 		decompiler.OnSelect:Connect(function()
 			Settings.Decompiler.DecompilerFallback = decompiler.Selected
+		end)
+
+		AddText("LuaExpert sends script bytecode to lua.expert when enabled.")
+		local luaExpertEnabled = AddCheckbox("Enable lua.expert fallback", Settings.Decompiler.EnableLuaExpertFallback)
+		luaExpertEnabled.OnInput:Connect(function()
+			Settings.Decompiler.EnableLuaExpertFallback = luaExpertEnabled.Toggled
 		end)
 		
 		local ShinyPort = AddTextbox("Shiny Decompiler Port", tostring(Settings.Decompiler.ShinyDecompilerPort), 50)
