@@ -120,9 +120,10 @@ DefaultSettings = (function()
 			Transparency = .2
 		},
 		Decompiler = {
-			DecompilerFallback = "Konstant", --Konstant, Shiny, AdvancedDecompiler
+			DecompilerFallback = "Konstant", --Konstant, Shiny, AdvancedDecompiler, LuaExpert
 			PreferDecompilerFallback = false,
 			ShinyDecompilerPort = 3000,
+			EnableLuaExpertFallback = false, -- Sends script bytecode to lua.expert when enabled
 		},
 		
 		RemoteBlockWriteAttribute = false, -- writes attribute to remote instance if remote is blocked/unblocked
@@ -786,19 +787,116 @@ Main = (function()
 			warn("[Dex++] Advanced Decompiler loaded but did not expose a decompile function")
 		end
 
-		local konstant_last_call = 0
-
-		local function KonstantDec(scriptInstance)
-			if type(env.getscriptbytecode) ~= "function" then
-				return "-- Konstant: getscriptbytecode is unavailable"
-			end
+		-- Normalize executor HTTP responses. Executors differ in whether they use
+		-- Body/body/Data and StatusCode/statusCode/Status fields.
+		local function performDecompilerRequest(providerName, options)
 			if type(env.request) ~= "function" then
-				return "-- Konstant: executor HTTP request is unavailable"
+				return nil, "executor HTTP request function is unavailable"
+			end
+
+			local requestOk, response = pcall(env.request, options)
+			if not requestOk then
+				return nil, "request threw: " .. tostring(response)
+			end
+
+			if type(response) == "string" then
+				if response == "" then
+					return nil, "request returned an empty string"
+				end
+				return response
+			end
+
+			if type(response) ~= "table" then
+				return nil, "invalid response type: " .. typeof(response)
+			end
+
+			local statusCode = tonumber(
+				response.StatusCode
+				or response.statusCode
+				or response.Status
+				or response.status
+			)
+			local success = response.Success
+			if success == nil then
+				success = response.success
+			end
+
+			local body = response.Body
+			if type(body) ~= "string" then
+				body = response.body
+			end
+			if type(body) ~= "string" then
+				body = response.Data or response.data
+			end
+
+			local metadata = ("HTTP %s, success=%s, body=%s bytes"):format(
+				tostring(statusCode or "unknown"),
+				tostring(success == nil and "unknown" or success),
+				tostring(type(body) == "string" and #body or 0)
+			)
+
+			if statusCode and (statusCode < 200 or statusCode >= 300) then
+				local detail = type(body) == "string" and body:sub(1, 300) or "no response body"
+				return nil, metadata .. ": " .. detail
+			end
+
+			if success == false then
+				local detail = type(body) == "string" and body:sub(1, 300) or "no response body"
+				return nil, metadata .. ": " .. detail
+			end
+
+			if type(body) ~= "string" or body:match("^%s*$") then
+				return nil, metadata .. " (empty response)"
+			end
+
+			-- Many HTTP services use JSON error envelopes even when the status
+			-- code is 200. Successful decompiler responses are plain-text Luau.
+			local firstCharacter = body:match("^%s*(.)")
+			if firstCharacter == "{" then
+				local decodeOk, decoded = pcall(
+					service.HttpService.JSONDecode,
+					service.HttpService,
+					body
+				)
+				if decodeOk and type(decoded) == "table"
+					and (decoded.error ~= nil or decoded.success == false) then
+					return nil, metadata .. ": " .. tostring(decoded.error or decoded.message or "API error")
+				end
+			end
+
+			return body
+		end
+
+		local function encodeBytecode(providerName, scriptInstance)
+			if type(env.getscriptbytecode) ~= "function" then
+				return nil, "getscriptbytecode is unavailable"
+			end
+			if type(crypt) ~= "table" or type(crypt.base64encode) ~= "function" then
+				return nil, "crypt.base64encode is unavailable"
 			end
 
 			local bytecodeOk, bytecode = pcall(env.getscriptbytecode, scriptInstance)
-			if not bytecodeOk or type(bytecode) ~= "string" or #bytecode == 0 then
-				return "-- Konstant: failed to get script bytecode: " .. tostring(bytecode)
+			if not bytecodeOk then
+				return nil, "getscriptbytecode failed: " .. tostring(bytecode)
+			end
+			if type(bytecode) ~= "string" or #bytecode == 0 then
+				return nil, "getscriptbytecode returned empty bytecode"
+			end
+
+			local encodeOk, encoded = pcall(crypt.base64encode, bytecode)
+			if not encodeOk or type(encoded) ~= "string" or encoded == "" then
+				return nil, "base64 encoding failed: " .. tostring(encoded)
+			end
+
+			return encoded
+		end
+
+		local konstant_last_call = 0
+
+		local function KonstantDec(scriptInstance)
+			local bytecode, bytecodeError = encodeBytecode("Konstant", scriptInstance)
+			if not bytecode then
+				return "-- Konstant: " .. bytecodeError
 			end
 
 			local elapsed = os.clock() - konstant_last_call
@@ -806,9 +904,12 @@ Main = (function()
 				task.wait(0.5 - elapsed)
 			end
 
-			local requestOk, httpResult = pcall(env.request, {
+			local body, requestError = performDecompilerRequest("Konstant", {
 				Url = "http://api.plusgiant5.com/konstant/decompile",
-				Body = bytecode,
+				Body = (function()
+					local ok, raw = pcall(env.getscriptbytecode, scriptInstance)
+					return ok and raw or ""
+				end)(),
 				Method = "POST",
 				Headers = {
 					["Content-Type"] = "text/plain"
@@ -816,20 +917,8 @@ Main = (function()
 			})
 			konstant_last_call = os.clock()
 
-			if not requestOk then
-				return "-- Konstant API request failed: " .. tostring(httpResult)
-			end
-			if type(httpResult) ~= "table" then
-				return "-- Konstant API returned an invalid response: " .. tostring(httpResult)
-			end
-
-			local statusCode = tonumber(httpResult.StatusCode or httpResult.Status)
-			local body = httpResult.Body
-			if type(body) ~= "string" or body == "" then
-				return "-- Konstant API returned an empty response"
-			end
-			if statusCode and statusCode ~= 200 then
-				return "-- Konstant API returned HTTP " .. tostring(statusCode) .. ": " .. body
+			if not body then
+				return "-- Konstant: " .. tostring(requestError)
 			end
 			if isDecompileFailure(body) then
 				return "-- Konstant API returned an error: " .. body
@@ -839,73 +928,101 @@ Main = (function()
 		end
 
 		local function ShinyDec(scriptInstance)
-			if type(env.getscriptbytecode) ~= "function" then
-				return "-- Shiny: getscriptbytecode is unavailable"
-			end
-			if type(env.request) ~= "function" then
-				return "-- Shiny: executor HTTP request is unavailable"
-			end
-			if type(crypt) ~= "table" or type(crypt.base64encode) ~= "function" then
-				return "-- Shiny: crypt.base64encode is unavailable"
-			end
-
-			local bytecodeOk, bytecode = pcall(env.getscriptbytecode, scriptInstance)
-			if not bytecodeOk or type(bytecode) ~= "string" or #bytecode == 0 then
-				return "-- Shiny: failed to get script bytecode: " .. tostring(bytecode)
-			end
-
-			local encodeOk, encoded = pcall(crypt.base64encode, bytecode)
-			if not encodeOk or type(encoded) ~= "string" then
-				return "-- Shiny: failed to encode bytecode: " .. tostring(encoded)
+			local encoded, bytecodeError = encodeBytecode("Shiny", scriptInstance)
+			if not encoded then
+				return "-- Shiny: " .. bytecodeError
 			end
 
 			local port = tonumber(Settings.Decompiler.ShinyDecompilerPort) or 3000
-			local requestOk, response = pcall(env.request, {
+			local body, requestError = performDecompilerRequest("Shiny", {
 				Url = "http://127.0.0.1:" .. tostring(port) .. "/luau/decompile",
 				Method = "POST",
+				Headers = {
+					["Content-Type"] = "text/plain"
+				},
 				Body = encoded
 			})
 
-			if not requestOk then
-				return "-- Shiny decompiler request failed: " .. tostring(response)
+			if not body then
+				return "-- Shiny: " .. tostring(requestError)
 			end
-			if type(response) ~= "table" then
-				return "-- Shiny returned an invalid response: " .. tostring(response)
-			end
-
-			local statusCode = tonumber(response.StatusCode or response.Status)
-			local body = response.Body
-			if type(body) ~= "string" or body == "" then
-				return "-- Shiny returned an empty response"
-			end
-			if statusCode and statusCode ~= 200 then
-				return "-- Shiny returned HTTP " .. tostring(statusCode) .. ": " .. body
+			if isDecompileFailure(body) then
+				return "-- Shiny API returned an error: " .. body
 			end
 
 			return body
 		end
 
+		local function LuaExpertDec(scriptInstance)
+			if Settings.Decompiler.EnableLuaExpertFallback ~= true then
+				return "-- LuaExpert: disabled in Dex++ settings"
+			end
+
+			local encoded, bytecodeError = encodeBytecode("LuaExpert", scriptInstance)
+			if not encoded then
+				return "-- LuaExpert: " .. bytecodeError
+			end
+
+			local jsonOk, requestBody = pcall(
+				service.HttpService.JSONEncode,
+				service.HttpService,
+				{script = encoded}
+			)
+			if not jsonOk or type(requestBody) ~= "string" then
+				return "-- LuaExpert: could not encode JSON request: " .. tostring(requestBody)
+			end
+
+			local body, requestError = performDecompilerRequest("LuaExpert", {
+				Url = "https://api.lua.expert/v1/decompile",
+				Method = "POST",
+				Headers = {
+					["Content-Type"] = "application/json",
+					["Accept"] = "text/plain"
+				},
+				Body = requestBody
+			})
+
+			if not body then
+				return "-- LuaExpert: " .. tostring(requestError)
+			end
+			if isDecompileFailure(body) then
+				return "-- LuaExpert API returned an error: " .. body
+			end
+
+			return body
+		end
+
+
 		local fallbackProviders = {
 			Konstant = KonstantDec,
 			AdvancedDecompiler = AdvancedDecompilerCache,
 			Shiny = ShinyDec,
+			LuaExpert = LuaExpertDec,
 		}
 
 		local fallbackProviderOrder = {
 			"Konstant",
 			"AdvancedDecompiler",
 			"Shiny",
+			"LuaExpert",
 		}
+
+		local function isFallbackEnabled(name)
+			if name == "LuaExpert" then
+				return Settings.Decompiler.EnableLuaExpertFallback == true
+			end
+			return true
+		end
 
 		local function getFallbackOrder()
 			local order = {}
 			local preferred = Settings.Decompiler.DecompilerFallback
-			if fallbackProviders[preferred] then
+			if fallbackProviders[preferred] and isFallbackEnabled(preferred) then
 				table.insert(order, preferred)
 			end
 
 			for _, name in ipairs(fallbackProviderOrder) do
-				if name ~= preferred then
+				if name ~= preferred and isFallbackEnabled(name) then
 					table.insert(order, name)
 				end
 			end
