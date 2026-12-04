@@ -265,6 +265,11 @@ local function main()
 		local failureMarkers = {
 			"-- api request error",
 			"api request failed",
+			"-- konstant:",
+			"-- konstant api",
+			"-- shiny:",
+			"-- shiny ",
+			"advanced decompiler failed",
 			"no response",
 			"failed to load advanced decompiler",
 			"-- error occurred while requesting konstant api",
