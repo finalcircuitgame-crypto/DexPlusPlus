@@ -120,10 +120,11 @@ DefaultSettings = (function()
 			Transparency = .2
 		},
 		Decompiler = {
-			DecompilerFallback = "Konstant", --Konstant, Shiny, AdvancedDecompiler, LuaExpert
+			DecompilerFallback = "Konstant", -- Konstant, AdvancedDecompiler, Shiny, LuaExpert, Luacid
 			PreferDecompilerFallback = false,
 			ShinyDecompilerPort = 3000,
 			EnableLuaExpertFallback = false, -- Sends script bytecode to lua.expert when enabled
+			EnableLuacidFallback = false, -- Sends script bytecode to api.luacid.dev when enabled
 		},
 		
 		RemoteBlockWriteAttribute = false, -- writes attribute to remote instance if remote is blocked/unblocked
@@ -200,7 +201,7 @@ Main = (function()
 	Main.Elevated = false
 	Main.AllowDraggableOnMobile = true
 	Main.MissingEnv = {}
-	Main.Version = "1.0.3"
+	Main.Version = "1.0.4"
 	Main.Mouse = plr:GetMouse()
 	Main.AppControls = {}
 	Main.Apps = Apps
@@ -709,6 +710,9 @@ Main = (function()
 				"-- konstant api",
 				"-- shiny:",
 				"-- shiny ",
+				"-- luacid:",
+				"luacid api returned an error",
+				"decompiler api request failed",
 				"advanced decompiler failed",
 				"no response",
 				"failed to load advanced decompiler",
@@ -999,11 +1003,48 @@ Main = (function()
 		end
 
 
+
+		local function LuacidDec(scriptInstance)
+			if Settings.Decompiler.EnableLuacidFallback ~= true then
+				return "-- Luacid: disabled in Dex++ settings"
+			end
+
+			local bytecode, bytecodeError = getScriptBytecode(scriptInstance)
+			if not bytecode then
+				return "-- Luacid: " .. bytecodeError
+			end
+
+			-- The unauthenticated Luacid tier accepts up to 512 KiB per request.
+			if #bytecode > 512 * 1024 then
+				return "-- Luacid: bytecode exceeds the keyless API limit (512 KB)"
+			end
+
+			local body, requestError = performDecompilerRequest("Luacid", {
+				Url = "https://api.luacid.dev/decompile?type_annotations=useful&generated_names=readable&indent=4&interpolated_strings=true&math_constants=true&if_expressions=true&early_continue=true&early_return=true&uninline_local_functions=true&fold_single_use_temps=true&unfold_module_tables=true&keep_dead_functions=true&unicode_strings=true",
+				Method = "POST",
+				Headers = {
+					["Content-Type"] = "application/octet-stream",
+					["Accept"] = "text/plain"
+				},
+				Body = bytecode
+			})
+
+			if not body then
+				return "-- Luacid: " .. tostring(requestError)
+			end
+			if isDecompileFailure(body) then
+				return "-- Luacid API returned an error: " .. body
+			end
+
+			return body
+		end
+
 		local fallbackProviders = {
 			Konstant = KonstantDec,
 			AdvancedDecompiler = AdvancedDecompilerCache,
 			Shiny = ShinyDec,
 			LuaExpert = LuaExpertDec,
+			Luacid = LuacidDec,
 		}
 
 		local fallbackProviderOrder = {
@@ -1011,11 +1052,14 @@ Main = (function()
 			"AdvancedDecompiler",
 			"Shiny",
 			"LuaExpert",
+			"Luacid",
 		}
 
 		local function isFallbackEnabled(name)
 			if name == "LuaExpert" then
 				return Settings.Decompiler.EnableLuaExpertFallback == true
+			elseif name == "Luacid" then
+				return Settings.Decompiler.EnableLuacidFallback == true
 			end
 			return true
 		end
