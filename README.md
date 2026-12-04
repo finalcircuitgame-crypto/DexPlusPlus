@@ -1,4 +1,4 @@
-# Dex++ v1.0.1
+# Dex++ v1.0.2
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -10,6 +10,13 @@ Dex++ is an extended version of Moon's Dex, made to fulfill some Moon's Dex prop
 loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases/latest/download/out.lua"))()
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
+
+## v1.0.2
+
+- Fixed decompiler fallback handling when executor decompilers return API errors as strings.
+- Added fallback attempts across Konstant, Advanced Decompiler, and Shiny.
+- Fixed Advanced Decompiler provider loading and improved Script Viewer failure diagnostics.
+- Updated the displayed runtime version.
 
 ## v1.0.1
 
