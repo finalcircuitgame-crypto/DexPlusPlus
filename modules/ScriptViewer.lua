@@ -272,6 +272,9 @@ local function main()
 			"shiny decompiler is not active",
 			"unsupported bytecode",
 			"unsupported_lbc_version",
+			"passed bytecode is too old",
+			"script failed to compile",
+			"invalid argument #1 to 'decompile'",
 			"decompiler timed out",
 			"dex++ decompiler fallback chain failed",
 		}
