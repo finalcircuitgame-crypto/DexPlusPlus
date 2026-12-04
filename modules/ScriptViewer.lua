@@ -253,11 +253,36 @@ local function main()
 		end)
 	end
 	
+	local function isDecompileFailure(result)
+		if type(result) ~= "string" or result:match("^%s*$") then
+			return true
+		end
+
+		-- Some executor decompilers return API failures as ordinary strings.
+		-- Treat these known error responses as failures instead of displaying
+		-- them as if they were valid Luau source.
+		local lowered = result:lower()
+		local failureMarkers = {
+			"-- api request error",
+			"no response",
+			"failed to load advanced decompiler",
+			"-- error occurred while requesting konstant api",
+		}
+
+		for _, marker in ipairs(failureMarkers) do
+			if lowered:find(marker, 1, true) then
+				return true
+			end
+		end
+
+		return false
+	end
+
 	ScriptViewer.ViewScript = function(scr)
 		local oldtick = tick()
 		local s,source = pcall(env.decompile or function() end,scr)
 
-		if not s or not source then
+		if not s or isDecompileFailure(source) then
 			PreviousScr = nil
 			dumpbtn.TextColor3 = Color3.new(0.5,0.5,0.5)
 			source = "-- Unable to view source.\n"
