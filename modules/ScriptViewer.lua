@@ -310,8 +310,8 @@ local function main()
 			
 			if Settings.ScriptViewer.ShowMoreInfo then
 				source = source .. "-- Script Path: "..getPath(scr).."\n"
-				if (scr.ClassName == "Script" and (scr.RunContext == Enum.RunContext.Legacy or scr.RunContext == Enum.RunContext.Server)) or not scr:IsA("LocalScript") then
-					source = source .. "-- Reason: The script is not running on client. (attempt to decompile ServerScript or 'Script' with RunContext Server)\n"
+				if scr:IsA("Script") and (scr.RunContext == Enum.RunContext.Legacy or scr.RunContext == Enum.RunContext.Server) then
+					source = source .. "-- Reason: This is a server Script; its source is not available to the client decompiler.\n"
 				elseif not env.isdecompile() then
 					source = source .. "-- Reason: Your executor does not support decompiler. (missing 'decompile' function and 'getscriptbytecode' function as fallback)\n"
 				else
