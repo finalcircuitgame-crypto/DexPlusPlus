@@ -649,103 +649,351 @@ Main = (function()
 		end
 		env.request = (syn and syn.request) or (http and http.request) or http_request or (fluxus and fluxus.request) or request
 		
+		-- Capture the executor implementation before Advanced Decompiler installs
+		-- its own global decompile() function.
+		local decompilerEnvironment
+		if type(getgenv) == "function" then
+			local ok, result = pcall(getgenv)
+			if ok and type(result) == "table" then
+				decompilerEnvironment = result
+			end
+		end
+		if not decompilerEnvironment and type(getrenv) == "function" then
+			local ok, result = pcall(getrenv)
+			if ok and type(result) == "table" then
+				decompilerEnvironment = result
+			end
+		end
+		if not decompilerEnvironment and type(getfenv) == "function" then
+			local ok, result = pcall(getfenv)
+			if ok and type(result) == "table" then
+				decompilerEnvironment = result
+			end
+		end
+		decompilerEnvironment = decompilerEnvironment or _G
+
+		local currentEnvironment
+		if type(getfenv) == "function" then
+			local ok, result = pcall(getfenv)
+			if ok and type(result) == "table" then
+				currentEnvironment = result
+			end
+		end
+
+		local executorDecompiler = decompilerEnvironment.decompile
+		if type(executorDecompiler) ~= "function" and type(decompile) == "function" then
+			executorDecompiler = decompile
+		end
+
 		env.isdecompile = function()
-			return typeof(decompile) == "function" or typeof(getscriptbytecode) == "function" or false
+			return type(executorDecompiler) == "function"
+				or type(env.getscriptbytecode) == "function"
 		end
-		
+
 		env.isdecompilefallback = function()
-			return typeof(decompile) ~= "function" or typeof(getscriptbytecode) == "function" or false
+			return type(env.getscriptbytecode) == "function"
 		end
-		
-		
-		-- DECOMPILERS
-		
+
+		-- Decompiler providers -------------------------------------------------
+		local function isDecompileFailure(result)
+			if type(result) ~= "string" or result:match("^%s*$") then
+				return true
+			end
+
+			local lowered = result:lower()
+			local failureMarkers = {
+				"-- api request error",
+				"api request failed",
+				"no response",
+				"failed to load advanced decompiler",
+				"error occurred while requesting konstant api",
+				"error occured while requesting the api",
+				"failed to get script bytecode",
+				"decompile failed to grab script bytecode",
+				"shiny decompiler is not active",
+				"shiny decompiler request failed",
+				"unsupported bytecode",
+				"unsupported luau bytecode",
+				"decompiler timed out",
+				"decompiler timeout",
+				"dex++ decompiler fallback chain failed",
+			}
+
+			for _, marker in ipairs(failureMarkers) do
+				if lowered:find(marker, 1, true) then
+					return true
+				end
+			end
+
+			if lowered:match("^%s*<!doctype html") or lowered:match("^%s*<html") then
+				return true
+			end
+
+			return false
+		end
+
 		local AdvancedDecompilerCache
-		pcall(function()
-			AdvancedDecompilerCache = loadstring(game:HttpGet("https://raw.githubusercontent.com/"..Main.GitName.."/Advanced-Decompiler-V3/refs/heads/main/init.lua"))()
+		local advancedLoadOk, advancedLoadError = pcall(function()
+			local url = "https://raw.githubusercontent.com/"
+				.. Main.GitName
+				.. "/Advanced-Decompiler-V3/refs/heads/main/init.lua"
+
+			local source = game:HttpGet(url, true)
+			local loader, compileError = loadstring(source)
+			if type(loader) ~= "function" then
+				error(compileError or "Advanced Decompiler did not compile")
+			end
+
+			loader()
 		end)
-		
+
+		-- Advanced-Decompiler-V3 installs its entry point into getgenv().decompile;
+		-- the chunk does not return the function. Capture that function explicitly.
+		local advancedCandidate = decompilerEnvironment.decompile
+		if type(advancedCandidate) ~= "function"
+			and currentEnvironment
+			and currentEnvironment ~= decompilerEnvironment then
+			advancedCandidate = currentEnvironment.decompile
+		end
+
+		if advancedLoadOk
+			and type(advancedCandidate) == "function"
+			and advancedCandidate ~= executorDecompiler then
+			AdvancedDecompilerCache = advancedCandidate
+		end
+
+		-- Do not let loading a fallback replace the executor's own decompile().
+		decompilerEnvironment.decompile = executorDecompiler
+		if currentEnvironment and currentEnvironment ~= decompilerEnvironment then
+			currentEnvironment.decompile = executorDecompiler
+		end
+
+		if not advancedLoadOk then
+			warn("[Dex++] Advanced Decompiler failed to load: " .. tostring(advancedLoadError))
+		elseif not AdvancedDecompilerCache then
+			warn("[Dex++] Advanced Decompiler loaded but did not expose a decompile function")
+		end
+
 		local konstant_last_call = 0
-		
-		local function KonstantDec(...)
-			-- by lovrewe
-			--warn("No built-in decompiler exists, using Konstant decompiler...")
-			--assert(getscriptbytecode, "Exploit not supported.")
-			local API = "http://api.plusgiant5.com"
 
-			local request = env.request
-
-			local function call(konstantType, scriptPath)
-				local success, bytecode = pcall(env.getscriptbytecode, scriptPath)
-
-				if (not success) then
-					return `-- Failed to get script bytecode, error:\n\n--[[\n{bytecode}\n--]]`
-				end
-
-				local time_elapsed = os.clock() - konstant_last_call
-				if time_elapsed <= .5 then
-					task.wait(.5 - time_elapsed)
-				end
-
-				local httpResult = env.request({
-					Url = API .. konstantType,
-					Body = bytecode,
-					Method = "POST",
-					Headers = {
-						["Content-Type"] = "text/plain"
-					}
-				})
-
-				konstant_last_call = os.clock()
-
-				if (httpResult.StatusCode ~= 200) then
-					return `-- Error occurred while requesting Konstant API, error:\n\n--[[\n{httpResult.Body}\n--]]`
-				else
-					return httpResult.Body
-				end
+		local function KonstantDec(scriptInstance)
+			if type(env.getscriptbytecode) ~= "function" then
+				return "-- Konstant: getscriptbytecode is unavailable"
+			end
+			if type(env.request) ~= "function" then
+				return "-- Konstant: executor HTTP request is unavailable"
 			end
 
-			local function konstantDecompile(scriptPath)
-				return call("/konstant/decompile", scriptPath)
+			local bytecodeOk, bytecode = pcall(env.getscriptbytecode, scriptInstance)
+			if not bytecodeOk or type(bytecode) ~= "string" or #bytecode == 0 then
+				return "-- Konstant: failed to get script bytecode: " .. tostring(bytecode)
 			end
 
-			return konstantDecompile(...)
-		end
-		local ADDec = AdvancedDecompilerCache or function() return "Failed to load Advanced Decompiler" end
+			local elapsed = os.clock() - konstant_last_call
+			if elapsed <= 0.5 then
+				task.wait(0.5 - elapsed)
+			end
 
-		local function ShinyDec(script_instance)
-			if typeof(crypt) ~= "table" then return "-- 'crypt' library is missing!" end
-			local success, result = pcall(function()
-				return game:HttpGet("http://127.0.0.1:"..tostring(Settings.Decompiler.ShinyDecompilerPort))
-			end)
-			if not success then return "-- Shiny decompiler is not active or port is wrong!" end
-
-			local bytecode = getscriptbytecode(script_instance)
-			local encoded = crypt.base64encode(bytecode)
-			return env.request(
-				{
-					Url = "http://127.0.0.1:"..tostring(Settings.Decompiler.ShinyDecompilerPort).."/luau/decompile",
-					Method = "POST",
-					Body = encoded
+			local requestOk, httpResult = pcall(env.request, {
+				Url = "http://api.plusgiant5.com/konstant/decompile",
+				Body = bytecode,
+				Method = "POST",
+				Headers = {
+					["Content-Type"] = "text/plain"
 				}
-			).Body
+			})
+			konstant_last_call = os.clock()
+
+			if not requestOk then
+				return "-- Konstant API request failed: " .. tostring(httpResult)
+			end
+			if type(httpResult) ~= "table" then
+				return "-- Konstant API returned an invalid response: " .. tostring(httpResult)
+			end
+
+			local statusCode = tonumber(httpResult.StatusCode or httpResult.Status)
+			local body = httpResult.Body
+			if type(body) ~= "string" or body == "" then
+				return "-- Konstant API returned an empty response"
+			end
+			if statusCode and statusCode ~= 200 then
+				return "-- Konstant API returned HTTP " .. tostring(statusCode) .. ": " .. body
+			end
+			if isDecompileFailure(body) then
+				return "-- Konstant API returned an error: " .. body
+			end
+
+			return body
 		end
-		env.decompile = function(...)
-			if typeof(decompile) == "function" and Settings.Decompiler.PreferDecompilerFallback == false then
-				return decompile(...)
-			elseif typeof(getscriptbytecode) == "function" then
-				local fallbackMode = Settings.Decompiler.DecompilerFallback
-				
-				if fallbackMode == "Konstant" then
-					return KonstantDec(...)
-				elseif fallbackMode == "AdvancedDecompiler" then
-					return ADDec(...)
-				elseif  fallbackMode == "Shiny" then
-					return ShinyDec(...)
+
+		local function ShinyDec(scriptInstance)
+			if type(env.getscriptbytecode) ~= "function" then
+				return "-- Shiny: getscriptbytecode is unavailable"
+			end
+			if type(env.request) ~= "function" then
+				return "-- Shiny: executor HTTP request is unavailable"
+			end
+			if type(crypt) ~= "table" or type(crypt.base64encode) ~= "function" then
+				return "-- Shiny: crypt.base64encode is unavailable"
+			end
+
+			local bytecodeOk, bytecode = pcall(env.getscriptbytecode, scriptInstance)
+			if not bytecodeOk or type(bytecode) ~= "string" or #bytecode == 0 then
+				return "-- Shiny: failed to get script bytecode: " .. tostring(bytecode)
+			end
+
+			local encodeOk, encoded = pcall(crypt.base64encode, bytecode)
+			if not encodeOk or type(encoded) ~= "string" then
+				return "-- Shiny: failed to encode bytecode: " .. tostring(encoded)
+			end
+
+			local port = tonumber(Settings.Decompiler.ShinyDecompilerPort) or 3000
+			local requestOk, response = pcall(env.request, {
+				Url = "http://127.0.0.1:" .. tostring(port) .. "/luau/decompile",
+				Method = "POST",
+				Body = encoded
+			})
+
+			if not requestOk then
+				return "-- Shiny decompiler request failed: " .. tostring(response)
+			end
+			if type(response) ~= "table" then
+				return "-- Shiny returned an invalid response: " .. tostring(response)
+			end
+
+			local statusCode = tonumber(response.StatusCode or response.Status)
+			local body = response.Body
+			if type(body) ~= "string" or body == "" then
+				return "-- Shiny returned an empty response"
+			end
+			if statusCode and statusCode ~= 200 then
+				return "-- Shiny returned HTTP " .. tostring(statusCode) .. ": " .. body
+			end
+
+			return body
+		end
+
+		local fallbackProviders = {
+			Konstant = KonstantDec,
+			AdvancedDecompiler = AdvancedDecompilerCache,
+			Shiny = ShinyDec,
+		}
+
+		local fallbackProviderOrder = {
+			"Konstant",
+			"AdvancedDecompiler",
+			"Shiny",
+		}
+
+		local function getFallbackOrder()
+			local order = {}
+			local preferred = Settings.Decompiler.DecompilerFallback
+			if fallbackProviders[preferred] then
+				table.insert(order, preferred)
+			end
+
+			for _, name in ipairs(fallbackProviderOrder) do
+				if name ~= preferred then
+					table.insert(order, name)
 				end
 			end
+
+			return order
 		end
-		
+
+		local function formatProviderError(reason)
+			return tostring(reason or "provider returned no source")
+				:gsub("[%c]+", " ")
+				:sub(1, 500)
+		end
+
+		env.decompile = function(...)
+			local arguments = table.pack(...)
+			local failures = {}
+
+			local function recordFailure(providerName, reason)
+				local message = formatProviderError(reason)
+				table.insert(failures, "-- " .. providerName .. ": " .. message)
+				warn("[Dex++] " .. providerName .. " decompilation failed: " .. message)
+			end
+
+			local function tryExecutor()
+				if type(executorDecompiler) ~= "function" then
+					return false
+				end
+
+				local ok, result = pcall(
+					executorDecompiler,
+					table.unpack(arguments, 1, arguments.n)
+				)
+
+				if ok and not isDecompileFailure(result) then
+					return true, result
+				end
+
+				recordFailure(
+					"Executor decompiler",
+					ok and result or result
+				)
+				return false
+			end
+
+			local function tryFallbacks()
+				if type(env.getscriptbytecode) ~= "function" then
+					recordFailure("Fallback providers", "getscriptbytecode is unavailable")
+					return false
+				end
+
+				for _, providerName in ipairs(getFallbackOrder()) do
+					local provider = fallbackProviders[providerName]
+					if type(provider) ~= "function" then
+						recordFailure(providerName, "provider did not load")
+						continue
+					end
+
+					local ok, result = pcall(
+						provider,
+						table.unpack(arguments, 1, arguments.n)
+					)
+
+					if ok and not isDecompileFailure(result) then
+						warn("[Dex++] Decompilation succeeded with " .. providerName)
+						return true, result
+					end
+
+					recordFailure(providerName, ok and result or result)
+				end
+
+				return false
+			end
+
+			if Settings.Decompiler.PreferDecompilerFallback ~= true then
+				local ok, result = tryExecutor()
+				if ok then
+					return result
+				end
+			end
+
+			local fallbackOk, fallbackResult = tryFallbacks()
+			if fallbackOk then
+				return fallbackResult
+			end
+
+			if Settings.Decompiler.PreferDecompilerFallback == true then
+				local ok, result = tryExecutor()
+				if ok then
+					return result
+				end
+			end
+
+			if #failures == 0 then
+				table.insert(failures, "-- No supported decompiler was detected.")
+			end
+
+			return "-- Dex++ decompiler fallback chain failed.\n"
+				.. table.concat(failures, "\n")
+		end
+
 		--[[if Main.Elevated then
 			getgenv().decompile = env.decompile
 		end]]
