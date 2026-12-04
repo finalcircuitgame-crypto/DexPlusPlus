@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.4
+
+- Added Luacid as an optional remote decompiler fallback for newer Luau bytecode.
+- Added an explicit opt-in setting; Luacid receives raw bytecode, with documented keyless-tier limits and failure-retention notice.
+
 ## v1.0.3
 
 - Added lua.expert as an optional remote decompiler fallback.
