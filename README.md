@@ -1,4 +1,4 @@
-# Dex++ v1.0.3
+# Dex++ v1.0.4
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -10,6 +10,11 @@ Dex++ is an extended version of Moon's Dex, made to fulfill some Moon's Dex prop
 loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases/latest/download/out.lua"))()
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
+
+## v1.0.4
+
+- Added Luacid as an optional remote decompiler fallback for newer Luau bytecode.
+- Added an explicit opt-in setting; Luacid receives raw bytecode, with documented keyless-tier limits and failure-retention notice.
 
 ## v1.0.3
 
@@ -37,7 +42,7 @@ Since the original Dex is the last release and Moon have discontinued it, it sti
 Here are the features that were added/fixed in Dex++
 - Using New Roblox Studio Icons
 - Updated API
-- Uses Konstant, [Advanced Decompiler](https://github.com/w-a-e/Advanced-Decompiler-V3) and [Shiny](https://github.com/AZYsGithub/shiny)/[Medal](https://github.com/shrimp-nz/medal) as fallback decompilers (for shitsploits who doesn't have it)
+- Uses Konstant, [Advanced Decompiler](https://github.com/w-a-e/Advanced-Decompiler-V3), [Shiny](https://github.com/AZYsGithub/shiny)/[Medal](https://github.com/shrimp-nz/medal), and optional [Luacid](https://luacid.dev/) as fallback decompilers (for shitsploits who doesn't have it)
     > 'getscriptbytecode' is required
 - Uses [USSI](https://github.com/luau/UniversalSynSaveInstance/tree/main) as fallback saveinstance
 - Mobile Input Support (Window drag, resizing works fully on touch)
@@ -77,6 +82,7 @@ Every donation is highly apreciated, this is compeletely optional.
 - [UniversalSynapseSaveInstance (USSI)](https://github.com/luau/UniversalSynSaveInstance)
 - [Advanced Decompiler](https://github.com/w-a-e/Advanced-Decompiler-V3)
 - [Shiny](https://github.com/rocult/shiny)/[Medal](https://github.com/shrimp-nz/medal)
+- [Luacid](https://luacid.dev/) (optional hosted decompiler API)
 
 ## License
 [![Dex++ License](https://img.shields.io/badge/Dex++-License-green)](https://github.com/AZYsGithub/DexPlusPlus/blob/main/LICENSE)
