@@ -1,4 +1,4 @@
-# Dex++ v1.0.2
+# Dex++ v1.0.3
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -10,6 +10,13 @@ Dex++ is an extended version of Moon's Dex, made to fulfill some Moon's Dex prop
 loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases/latest/download/out.lua"))()
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
+
+## v1.0.3
+
+- Added lua.expert as an optional remote decompiler fallback.
+- Added an explicit setting because enabling lua.expert sends script bytecode to a third-party service.
+- Normalized HTTP response parsing for Konstant, Shiny, and lua.expert, including status and empty-body diagnostics.
+- Added lua.expert to the fallback provider selector.
 
 ## v1.0.2
 
