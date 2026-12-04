@@ -357,7 +357,7 @@ local function main()
 		AddSeperator("Decompiler")
 		AddText("If executor does not support decompile, it will use the fallback option.")
 		AddText("'getbytecode' is mandatory to use fallback decompilers.")
-		local decompilerOption = {"Konstant", "AdvancedDecompiler", "Shiny", "LuaExpert"}
+		local decompilerOption = {"Konstant", "AdvancedDecompiler", "Shiny", "LuaExpert", "Luacid"}
 		local decompiler = AddDropdown("Decompiler Fallback", decompilerOption, Settings.Decompiler.DecompilerFallback, false, 125)
 		decompiler.OnSelect:Connect(function()
 			Settings.Decompiler.DecompilerFallback = decompiler.Selected
@@ -367,6 +367,13 @@ local function main()
 		local luaExpertEnabled = AddCheckbox("Enable lua.expert fallback", Settings.Decompiler.EnableLuaExpertFallback)
 		luaExpertEnabled.OnInput:Connect(function()
 			Settings.Decompiler.EnableLuaExpertFallback = luaExpertEnabled.Toggled
+		end)
+
+		AddText("Luacid uploads bytecode to api.luacid.dev (512 KB / 60 requests per minute on the free tier).")
+		AddText("Valid bytecode that fails may be retained for up to 60 days.")
+		local luacidEnabled = AddCheckbox("Enable Luacid fallback", Settings.Decompiler.EnableLuacidFallback)
+		luacidEnabled.OnInput:Connect(function()
+			Settings.Decompiler.EnableLuacidFallback = luacidEnabled.Toggled
 		end)
 		
 		local ShinyPort = AddTextbox("Shiny Decompiler Port", tostring(Settings.Decompiler.ShinyDecompilerPort), 50)
