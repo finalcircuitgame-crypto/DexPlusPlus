@@ -839,9 +839,34 @@ Main = (function()
 				tostring(type(body) == "string" and #body or 0)
 			)
 
+			local statusHint
+			if statusCode == 401 then
+				statusHint = "unauthorized: the provider requires valid credentials or an authorized client"
+			elseif statusCode == 403 then
+				statusHint = "forbidden: the provider or an upstream access layer rejected this request; this does not identify the exact cause"
+			elseif statusCode == 404 then
+				statusHint = "not found: the endpoint or requested resource may not be available"
+			elseif statusCode == 408 or statusCode == 504 then
+				statusHint = "request timed out"
+			elseif statusCode == 413 then
+				statusHint = "payload too large: the bytecode may exceed the provider's request limit"
+			elseif statusCode == 429 then
+				statusHint = "rate limited: the provider is rejecting requests sent too frequently"
+			elseif statusCode and statusCode >= 500 then
+				statusHint = "provider-side server error"
+			end
+
+			local statusText = response.StatusMessage
+				or response.statusMessage
+				or response.StatusText
+				or response.statusText
+
 			if statusCode and (statusCode < 200 or statusCode >= 300) then
 				local detail = type(body) == "string" and body:sub(1, 300) or "no response body"
-				return nil, metadata .. ": " .. detail
+				local explanation = statusHint and (" (" .. statusHint .. ")") or ""
+				local statusDescription = type(statusText) == "string" and statusText ~= ""
+					and (" [" .. statusText:sub(1, 120) .. "]") or ""
+				return nil, metadata .. statusDescription .. explanation .. ": " .. detail
 			end
 
 			if success == false then
