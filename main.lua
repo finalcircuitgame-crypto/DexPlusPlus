@@ -867,12 +867,9 @@ Main = (function()
 			return body
 		end
 
-		local function encodeBytecode(providerName, scriptInstance)
+		local function getScriptBytecode(scriptInstance)
 			if type(env.getscriptbytecode) ~= "function" then
 				return nil, "getscriptbytecode is unavailable"
-			end
-			if type(crypt) ~= "table" or type(crypt.base64encode) ~= "function" then
-				return nil, "crypt.base64encode is unavailable"
 			end
 
 			local bytecodeOk, bytecode = pcall(env.getscriptbytecode, scriptInstance)
@@ -881,6 +878,18 @@ Main = (function()
 			end
 			if type(bytecode) ~= "string" or #bytecode == 0 then
 				return nil, "getscriptbytecode returned empty bytecode"
+			end
+
+			return bytecode
+		end
+
+		local function encodeBytecode(scriptInstance)
+			local bytecode, bytecodeError = getScriptBytecode(scriptInstance)
+			if not bytecode then
+				return nil, bytecodeError
+			end
+			if type(crypt) ~= "table" or type(crypt.base64encode) ~= "function" then
+				return nil, "crypt.base64encode is unavailable"
 			end
 
 			local encodeOk, encoded = pcall(crypt.base64encode, bytecode)
@@ -894,7 +903,7 @@ Main = (function()
 		local konstant_last_call = 0
 
 		local function KonstantDec(scriptInstance)
-			local bytecode, bytecodeError = encodeBytecode("Konstant", scriptInstance)
+			local bytecode, bytecodeError = getScriptBytecode(scriptInstance)
 			if not bytecode then
 				return "-- Konstant: " .. bytecodeError
 			end
@@ -906,10 +915,7 @@ Main = (function()
 
 			local body, requestError = performDecompilerRequest("Konstant", {
 				Url = "http://api.plusgiant5.com/konstant/decompile",
-				Body = (function()
-					local ok, raw = pcall(env.getscriptbytecode, scriptInstance)
-					return ok and raw or ""
-				end)(),
+				Body = bytecode,
 				Method = "POST",
 				Headers = {
 					["Content-Type"] = "text/plain"
@@ -928,7 +934,7 @@ Main = (function()
 		end
 
 		local function ShinyDec(scriptInstance)
-			local encoded, bytecodeError = encodeBytecode("Shiny", scriptInstance)
+			local encoded, bytecodeError = encodeBytecode(scriptInstance)
 			if not encoded then
 				return "-- Shiny: " .. bytecodeError
 			end
@@ -958,7 +964,7 @@ Main = (function()
 				return "-- LuaExpert: disabled in Dex++ settings"
 			end
 
-			local encoded, bytecodeError = encodeBytecode("LuaExpert", scriptInstance)
+			local encoded, bytecodeError = encodeBytecode(scriptInstance)
 			if not encoded then
 				return "-- LuaExpert: " .. bytecodeError
 			end
