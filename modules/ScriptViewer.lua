@@ -264,11 +264,17 @@ local function main()
 		local lowered = result:lower()
 		local failureMarkers = {
 			"-- api request error",
+			"api request failed",
 			"no response",
 			"failed to load advanced decompiler",
 			"-- error occurred while requesting konstant api",
+			"shiny decompiler request failed",
+			"shiny decompiler is not active",
+			"unsupported bytecode",
+			"unsupported_lbc_version",
+			"decompiler timed out",
+			"dex++ decompiler fallback chain failed",
 		}
-
 		for _, marker in ipairs(failureMarkers) do
 			if lowered:find(marker, 1, true) then
 				return true
@@ -281,8 +287,15 @@ local function main()
 	ScriptViewer.ViewScript = function(scr)
 		local oldtick = tick()
 		local s,source = pcall(env.decompile or function() end,scr)
+		local decompileError
 
-		if not s or isDecompileFailure(source) then
+		if not s then
+			decompileError = tostring(source)
+		elseif isDecompileFailure(source) then
+			decompileError = tostring(source)
+		end
+
+		if not s or decompileError then
 			PreviousScr = nil
 			dumpbtn.TextColor3 = Color3.new(0.5,0.5,0.5)
 			source = "-- Unable to view source.\n"
@@ -294,9 +307,16 @@ local function main()
 				elseif not env.isdecompile() then
 					source = source .. "-- Reason: Your executor does not support decompiler. (missing 'decompile' function and 'getscriptbytecode' function as fallback)\n"
 				else
-					source = source .. "-- Reason: Unknown Error.\n"
+					source = source .. "-- Reason: All available decompiler providers failed.\n"
 				end
-				source = source .. "-- Executor: "..executorName.." ("..executorVersion..")"
+				source = source .. "-- Executor: "..executorName.." ("..executorVersion..")\n"
+			end
+
+			if decompileError then
+				local details = decompileError:gsub("\r\n", "\n"):gsub("\r", "\n")
+				source = source .. "-- Decompiler diagnostics:\n-- "
+					.. details:gsub("\n", "\n-- ")
+					.. "\n"
 			end
 		else
 			PreviousScr = scr
