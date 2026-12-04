@@ -369,8 +369,9 @@ local function main()
 			Settings.Decompiler.EnableLuaExpertFallback = luaExpertEnabled.Toggled
 		end)
 
-		AddText("Luacid uploads bytecode to api.luacid.dev (512 KB / 60 requests per minute on the free tier).")
-		AddText("Valid bytecode that fails may be retained for up to 60 days.")
+		AddText("Uploads bytecode to Luacid.")
+		AddText("Free tier: 512 KB / 60 req/min.")
+		AddText("Failed bytecode may be kept 60 days.")
 		local luacidEnabled = AddCheckbox("Enable Luacid fallback", Settings.Decompiler.EnableLuacidFallback)
 		luacidEnabled.OnInput:Connect(function()
 			Settings.Decompiler.EnableLuacidFallback = luacidEnabled.Toggled
