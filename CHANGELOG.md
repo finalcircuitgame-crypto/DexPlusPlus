@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.3
+
+- Added lua.expert as an optional remote decompiler fallback.
+- Added an explicit setting because enabling lua.expert sends script bytecode to a third-party service.
+- Normalized HTTP response parsing for Konstant, Shiny, and lua.expert, including status and empty-body diagnostics.
+- Added lua.expert to the fallback provider selector.
+
 ## v1.0.1
 
 - Changed the displayed developer credit to MasterDevelopments.
