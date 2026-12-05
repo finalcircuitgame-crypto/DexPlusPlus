@@ -197,7 +197,7 @@ end
 Main = (function()
 	local Main = {}
 
-	Main.ModuleList = {"Explorer","Properties","ScriptViewer","Console","SaveInstance","ModelViewer","SettingsWindow"}
+	Main.ModuleList = {"Explorer","Properties","ScriptViewer","Console","SaveInstance","ModelViewer","SettingsWindow","RemoteBrowser"}
 	Main.Elevated = false
 	Main.AllowDraggableOnMobile = true
 	Main.MissingEnv = {}
@@ -519,7 +519,8 @@ Main = (function()
 			SaveInstance = SaveInstance,
 			ModelViewer = ModelViewer,
 			Notebook = Notebook,
-			SettingsWindow = SettingsWindow
+			SettingsWindow = SettingsWindow,
+			RemoteBrowser = Apps.RemoteBrowser
 		}
 
 		local totalLinkSteps = moduleCount + 1
@@ -2137,6 +2138,8 @@ Main = (function()
 		
 		Main.CreateApp({Name = "3D Viewer", IconMap = Main.LargeIcons, Icon = "Object", Window = ModelViewer.Window})
 
+		Main.CreateApp({Name = "Remote Browser", IconMap = Main.LargeIcons, Icon = "Watcher", Window = Apps.RemoteBrowser.Window})
+
 		--Main.CreateApp({Name = "Secret Service Panel", IconMap = Main.LargeIcons, Icon = "Output", Window = SecretServicePanel.Window})
 		
 		for _, loadedplugin in pairs(Main.Plugins) do
@@ -2308,6 +2311,7 @@ Main = (function()
 			{"SaveInstance", function() SaveInstance.Init() end},
 			{"ModelViewer", function() ModelViewer.Init() end},
 			{"SettingsWindow", function() SettingsWindow.Init() end},
+			{"RemoteBrowser", function() Apps.RemoteBrowser.Init() end},
 		}
 
 		for index, step in ipairs(initSteps) do

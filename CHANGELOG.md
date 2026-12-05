@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added a read-only Remote Browser for cataloguing, filtering, and navigating to client-visible RemoteEvent and RemoteFunction instances. It does not intercept or invoke remote traffic.
+
 ## v1.0.5
 
 - Fixed Luacid output being incorrectly rejected when valid source comments contain `-- Luacid:`.

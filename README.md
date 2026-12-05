@@ -55,6 +55,7 @@ Here are the features that were added/fixed in Dex++
 - Model Viewer (basically 3D Preview)
 - Revived Save Instance (original Dex doesnt have it, but does in Dex 2.0)
 - Click part to select (thx Toon :3)
+- Read-only Remote Browser for finding RemoteEvent and RemoteFunction instances, inspecting basic metadata, and selecting them in Explorer.
 - CodeFrame cursor offset (where cursor on textbox were not aligned properly)
 
 ## To Build
