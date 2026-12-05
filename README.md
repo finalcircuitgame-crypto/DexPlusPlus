@@ -1,4 +1,4 @@
-# Dex++ v1.0.4
+# Dex++ v1.0.5
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -10,6 +10,11 @@ Dex++ is an extended version of Moon's Dex, made to fulfill some Moon's Dex prop
 loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases/latest/download/out.lua"))()
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
+
+## v1.0.5
+
+- Fixed Luacid output being incorrectly rejected when valid source comments contain `-- Luacid:`.
+- Improved decompiler provider HTTP failure diagnostics, including clearer status information.
 
 ## v1.0.4
 
