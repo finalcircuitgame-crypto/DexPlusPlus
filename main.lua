@@ -36,7 +36,7 @@ end
 local isFsSupported = readfile and writefile and isfile and isfolder and listfiles and delfile and delfolder
 
 -- Main vars
-local Main, Explorer, Properties, ScriptViewer, Console, SaveInstance, ModelViewer, SettingsWindow--[[, SecretServicePanel]], DefaultSettings, Notebook, Serializer, Lib local ggv = getgenv or nil
+local Main, Explorer, Properties, ScriptViewer, Search, Console, SaveInstance, ModelViewer, SettingsWindow--[[, SecretServicePanel]], DefaultSettings, Notebook, Serializer, Lib local ggv = getgenv or nil
 local API, RMD
 
 -- Default Settings
@@ -197,7 +197,7 @@ end
 Main = (function()
 	local Main = {}
 
-	Main.ModuleList = {"Explorer","Properties","ScriptViewer","Console","SaveInstance","ModelViewer","SettingsWindow"}
+	Main.ModuleList = {"Explorer","Properties","ScriptViewer","Search","Console","SaveInstance","ModelViewer","SettingsWindow"}
 	Main.Elevated = false
 	Main.AllowDraggableOnMobile = true
 	Main.MissingEnv = {}
@@ -505,6 +505,7 @@ Main = (function()
 		Explorer = Apps.Explorer
 		Properties = Apps.Properties
 		ScriptViewer = Apps.ScriptViewer
+		Search = Apps.Search
 		Console = Apps.Console
 		SaveInstance = Apps.SaveInstance
 		ModelViewer = Apps.ModelViewer
@@ -515,6 +516,7 @@ Main = (function()
 			Explorer = Explorer,
 			Properties = Properties,
 			ScriptViewer = ScriptViewer,
+			Search = Search,
 			Console = Console,
 			SaveInstance = SaveInstance,
 			ModelViewer = ModelViewer,
@@ -2130,6 +2132,7 @@ Main = (function()
 		end})
 
 		Main.CreateApp({Name = "Notepad", IconMap = Main.LargeIcons, Icon = "Script_Viewer", Window = ScriptViewer.Window})
+		Main.CreateApp({Name = "Search", IconMap = Main.LargeIcons, Icon = "Explorer", Window = Search.Window})
 		
 		Main.CreateApp({Name = "Console", IconMap = Main.LargeIcons, Icon = "Executor", Window = Console.Window})
 		
@@ -2304,6 +2307,7 @@ Main = (function()
 			end},
 			{"Properties", function() Properties.Init() end},
 			{"ScriptViewer", function() ScriptViewer.Init() end},
+			{"Search", function() Search.Init() end},
 			{"Console", function() Console.Init() end},
 			{"SaveInstance", function() SaveInstance.Init() end},
 			{"ModelViewer", function() ModelViewer.Init() end},

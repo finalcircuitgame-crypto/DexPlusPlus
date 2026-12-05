@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Added Global Script Search for searching decompiled source across client-visible scripts, with progress, cancellation, matching-line previews, and direct navigation to Script Viewer.
+
+
 ## v1.0.5
 
 - Fixed Luacid output being incorrectly rejected when valid source comments contain `-- Luacid:`.
