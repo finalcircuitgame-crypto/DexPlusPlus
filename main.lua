@@ -703,6 +703,24 @@ Main = (function()
 			end
 
 			local lowered = result:lower()
+			local firstLine = lowered:match("^([^\r\n]*)") or lowered
+
+			-- Luacid may emit legitimate source comments such as:
+			-- "-- Luacid: preserve fresh closures ..."
+			-- Only classify our known Luacid error prefixes on the first line.
+			local luacidErrorPrefixes = {
+				"^%s*%-%-%s*luacid:%s*http%s+%d+",
+				"^%s*%-%-%s*luacid:%s*bytecode",
+				"^%s*%-%-%s*luacid:%s*api request",
+				"^%s*%-%-%s*luacid:%s*getscriptbytecode",
+				"^%s*%-%-%s*luacid:%s*disabled",
+			}
+			for _, pattern in ipairs(luacidErrorPrefixes) do
+				if firstLine:match(pattern) then
+					return true
+				end
+			end
+
 			local failureMarkers = {
 				"-- api request error",
 				"api request failed",
@@ -710,7 +728,6 @@ Main = (function()
 				"-- konstant api",
 				"-- shiny:",
 				"-- shiny ",
-				"-- luacid:",
 				"luacid api returned an error",
 				"decompiler api request failed",
 				"advanced decompiler failed",
@@ -839,9 +856,34 @@ Main = (function()
 				tostring(type(body) == "string" and #body or 0)
 			)
 
+			local statusHint
+			if statusCode == 401 then
+				statusHint = "unauthorized: the provider requires valid credentials or an authorized client"
+			elseif statusCode == 403 then
+				statusHint = "forbidden: the provider or an upstream access layer rejected this request; this does not identify the exact cause"
+			elseif statusCode == 404 then
+				statusHint = "not found: the endpoint or requested resource may not be available"
+			elseif statusCode == 408 or statusCode == 504 then
+				statusHint = "request timed out"
+			elseif statusCode == 413 then
+				statusHint = "payload too large: the bytecode may exceed the provider's request limit"
+			elseif statusCode == 429 then
+				statusHint = "rate limited: the provider is rejecting requests sent too frequently"
+			elseif statusCode and statusCode >= 500 then
+				statusHint = "provider-side server error"
+			end
+
+			local statusText = response.StatusMessage
+				or response.statusMessage
+				or response.StatusText
+				or response.statusText
+
 			if statusCode and (statusCode < 200 or statusCode >= 300) then
 				local detail = type(body) == "string" and body:sub(1, 300) or "no response body"
-				return nil, metadata .. ": " .. detail
+				local explanation = statusHint and (" (" .. statusHint .. ")") or ""
+				local statusDescription = type(statusText) == "string" and statusText ~= ""
+					and (" [" .. statusText:sub(1, 120) .. "]") or ""
+				return nil, metadata .. statusDescription .. explanation .. ": " .. detail
 			end
 
 			if success == false then
