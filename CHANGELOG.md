@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.5
+
+- Fixed Luacid output being incorrectly rejected when valid source comments contain `-- Luacid:`.
+- Improved decompiler provider HTTP failure diagnostics, including clearer status information.
+
 ## v1.0.4
 
 - Added Luacid as an optional remote decompiler fallback for newer Luau bytecode.
