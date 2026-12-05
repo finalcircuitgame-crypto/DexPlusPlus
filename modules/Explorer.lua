@@ -347,6 +347,9 @@ local function main()
 	Explorer.SetSortingEnabled = function(val)
 		sortingEnabled = val
 		Settings.Explorer.Sorting = val
+		if Main and type(Main.SaveCurrentSettings) == "function" then
+			Main.SaveCurrentSettings()
+		end
 	end
 
 	Explorer.UpdateView = function()

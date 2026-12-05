@@ -1384,38 +1384,65 @@ Main = (function()
 	--warn(Main.ExportSettings())
 
 	Main.LoadSettings = function()
-		local s, data = pcall(env.readfile or error, "DexPlusPlusSettings.json")
-		if s and data and data ~= "" then
-			
-			local s, decoded = pcall(service.HttpService.JSONDecode, service.HttpService, data)
-			if s and decoded then
+		local settingsPath = "DexPlusPlusSettings.json"
+		local fileExists = false
 
-				local function recur(tbl)
-					local newTbl = {}
-					for i, v in pairs(tbl) do
-						if typeof(v) == "table" then
-							newTbl[i] = deserialize(recur(v))
-						else
-							newTbl[i] = deserialize(v)
-						end
-					end
-					return newTbl
-				end
-
-				local deserializedData = recur(decoded)
-				for k, v in pairs(deserializedData) do
-					Settings[k] = v
-				end
-			else
-				warn("failed to decode settings json")
-			end
-		else
-			Main.ResetSettings()
+		if type(env.isfile) == "function" then
+			local existsOk, exists = pcall(env.isfile, settingsPath)
+			fileExists = existsOk and exists == true
 		end
-	end
 
-	
-	
+		local readOk, data = pcall(env.readfile or error, settingsPath)
+		if readOk and type(data) == "string" then
+			fileExists = true
+		end
+
+		if not readOk or type(data) ~= "string" or data == "" then
+			Main.ResetSettings()
+			return false, fileExists
+		end
+
+		local decodeOk, decoded = pcall(
+			service.HttpService.JSONDecode,
+			service.HttpService,
+			data
+		)
+		if not decodeOk or type(decoded) ~= "table" then
+			warn("[Dex++] Settings file could not be decoded; using defaults.")
+			Main.ResetSettings()
+			return false, true
+		end
+
+		local function deserializeTree(tbl)
+			local newTbl = {}
+			for key, value in pairs(tbl) do
+				if typeof(value) == "table" then
+					newTbl[key] = deserialize(deserializeTree(value))
+				else
+					newTbl[key] = deserialize(value)
+				end
+			end
+			return newTbl
+		end
+
+		local savedSettings = deserializeTree(decoded)
+		Main.ResetSettings()
+
+		-- Merge saved values into the current defaults instead of replacing whole
+		-- sections. This keeps newly-added settings initialized after an update.
+		local function mergeSettings(target, saved)
+			for key, value in pairs(saved) do
+				if type(value) == "table" and type(target[key]) == "table" then
+					mergeSettings(target[key], value)
+				else
+					target[key] = value
+				end
+			end
+		end
+
+		mergeSettings(Settings, savedSettings)
+		return true, true
+	end
 
 	Main.ResetSettings = function()
 		local function recur(t,res)
@@ -2132,9 +2159,31 @@ Main = (function()
 	end
 
 	Main.SaveCurrentSettings = function()
-		if writefile then
-			writefile("DexPlusPlusSettings.json", Main.ExportSettings())
+		local writer = env.writefile or writefile
+		if type(writer) ~= "function" then
+			if not Main.SettingsSaveWarningShown then
+				warn("[Dex++] Settings cannot be saved: this environment does not provide writefile.")
+				Main.SettingsSaveWarningShown = true
+			end
+			return false, "writefile is unavailable"
 		end
+
+		local serialized = Main.ExportSettings()
+		if type(serialized) ~= "string" then
+			return false, "could not serialize settings"
+		end
+
+		local saveOk, saveError = pcall(writer, "DexPlusPlusSettings.json", serialized)
+		if not saveOk then
+			if not Main.SettingsSaveWarningShown then
+				warn("[Dex++] Failed to save settings: " .. tostring(saveError))
+				Main.SettingsSaveWarningShown = true
+			end
+			return false, saveError
+		end
+
+		Main.SettingsSaveWarningShown = false
+		return true
 	end
 
 	Main.LocalDepsUpToDate = function()
@@ -2144,15 +2193,15 @@ Main = (function()
 	Main.Init = function()
 		Main.Elevated = pcall(function() local a = game:GetService("CoreGui"):GetFullName() end)
 		
-		-- saves new settings if does not exist
-		if isfile and not isfile("DexPlusPlusSettings.json") then
+		Main.InitEnv()
+
+		-- Load saved preferences before any module initializes, then create the
+		-- first settings file only when one does not already exist.
+		local _, settingsFileExists = Main.LoadSettings()
+		Main.SetupFilesystem()
+		if not settingsFileExists then
 			Main.SaveCurrentSettings()
 		end
-		
-		Main.InitEnv()
-		Main.LoadSettings() -- loads the settings before init
-		
-		Main.SetupFilesystem()
 
 		-- Load Lib
 		local intro = Main.CreateIntro("Initializing Library")

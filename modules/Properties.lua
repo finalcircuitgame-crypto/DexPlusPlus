@@ -804,6 +804,7 @@ local function main()
 
 		nameFrame.ToggleAttributes.MouseButton1Click:Connect(function()
 			Settings.Properties.ShowAttributes = not Settings.Properties.ShowAttributes
+			Main.SaveCurrentSettings()
 			Properties.ShowExplorerProps()
 		end)
 
@@ -1038,6 +1039,7 @@ local function main()
 				local attrProp = {IsAttribute = true, Name = "ATTR_"..name, AttributeName = name, DisplayName = name, Class = "Instance", ValueType = valType, Category = "Attributes", Tags = {}}
 
 				Settings.Properties.ShowAttributes = true
+				Main.SaveCurrentSettings()
 				Properties.SetProp(attrProp,Properties.DefaultPropValue[valType.Name],true,Properties.EditingAttribute)
 				Properties.ShowExplorerProps()
 				win:Close()

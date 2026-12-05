@@ -38,6 +38,17 @@ local function main()
 	-- Keep module startup offline; place metadata is not required to initialize settings.
 	local fileName = "Place_" .. tostring(game.PlaceId) .. "_{TIMESTAMP}"
 	local Saving = false
+
+	local function saveSettings()
+		if type(Main.SaveCurrentSettings) ~= "function" then
+			return
+		end
+
+		local saved, saveError = Main.SaveCurrentSettings()
+		if not saved and saveError then
+			warn("[Dex++] Settings autosave failed: " .. tostring(saveError))
+		end
+	end
 	
 	local function AddCheckbox(title, default)
 		local frame = Lib.Frame.new()
@@ -286,12 +297,15 @@ local function main()
 		Padding.PaddingTop = UDim.new(0, 5)
 		
 		-- Options
+
+		AddText("Settings are saved automatically when you change them.")
 		
 		AddSeperator("UI")
 		
 		local titleonmiddle = AddCheckbox("Window Title On Middle", Settings.Window.TitleOnMiddle)
 		titleonmiddle.OnInput:Connect(function()
 			Settings.Window.TitleOnMiddle = titleonmiddle.Toggled
+			saveSettings()
 		end)
 		
 		local bgTransparency = AddTextbox("Background Transparency", tostring(Settings.Window.Transparency), 15)
@@ -299,6 +313,7 @@ local function main()
 			local value = tonumber(bgTransparency.Text)
 			if value and value == value and value ~= math.huge then
 				Settings.Window.Transparency = math.clamp(value, 0, 1)
+			saveSettings()
 			else
 				bgTransparency.Text = tostring(Settings.Window.Transparency)
 			end
@@ -307,6 +322,7 @@ local function main()
 		local classIcon = AddDropdown("Class Icons", {"Old", "NewDark", "Vanilla3"}, Settings.ClassIcon, false, 100)
 		classIcon.OnSelect:Connect(function()
 			Settings.ClassIcon = classIcon.Selected
+			saveSettings()
 		end)
 		
 		AddSeperator("Explorer")
@@ -314,16 +330,19 @@ local function main()
 		local clickRename = AddCheckbox("Click to Rename", Settings.Explorer.ClickToRename)
 		clickRename.OnInput:Connect(function()
 			Settings.Explorer.ClickToRename = clickRename.Toggled
+			saveSettings()
 		end)
 		
 		local partSelectionBox = AddCheckbox("Part Selection Box", Settings.Explorer.PartSelectionBox)
 		partSelectionBox.OnInput:Connect(function()
 			Settings.Explorer.PartSelectionBox = partSelectionBox.Toggled
+			saveSettings()
 		end)
 		
 		local copypathUseChildren = AddCheckbox("Use GetChildren to Copy Path", Settings.Explorer.CopyPathUseGetChildren)
 		copypathUseChildren.OnInput:Connect(function()
 			Settings.Explorer.CopyPathUseGetChildren = copypathUseChildren.Toggled
+			saveSettings()
 		end)
 		
 		AddSeperator("Properties")
@@ -331,20 +350,24 @@ local function main()
 		local showDeprecated = AddCheckbox("Show Deprecated", Settings.Properties.ShowDeprecated)
 		showDeprecated.OnInput:Connect(function()
 			Settings.Properties.ShowDeprecated = showDeprecated.Toggled
+			saveSettings()
 		end)
 		
 		local showHidden = AddCheckbox("Show Hidden", Settings.Properties.ShowHidden)
 		showHidden.OnInput:Connect(function()
 			Settings.Properties.ShowHidden = showHidden.Toggled
+			saveSettings()
 		end)
 		
 		local showAttributes = AddCheckbox("Show Attributes", Settings.Properties.ShowAttributes)
 		showAttributes.OnInput:Connect(function()
 			Settings.Properties.ShowAttributes = showAttributes.Toggled
+			saveSettings()
 		end)
 		local clearOnFocus = AddCheckbox("Clear On Focus", Settings.Properties.ClearOnFocus)
 		clearOnFocus.OnInput:Connect(function()
 			Settings.Properties.ClearOnFocus = clearOnFocus.Toggled
+			saveSettings()
 		end)
 		
 		AddSeperator("Script Viewer")
@@ -352,6 +375,7 @@ local function main()
 		local showMoreInfo = AddCheckbox("Show Decompiled Script Info", Settings.ScriptViewer.ShowMoreInfo)
 		showMoreInfo.OnInput:Connect(function()
 			Settings.ScriptViewer.ShowMoreInfo = showMoreInfo.Toggled
+			saveSettings()
 		end)
 		
 		AddSeperator("Decompiler")
@@ -361,12 +385,14 @@ local function main()
 		local decompiler = AddDropdown("Decompiler Fallback", decompilerOption, Settings.Decompiler.DecompilerFallback, false, 125)
 		decompiler.OnSelect:Connect(function()
 			Settings.Decompiler.DecompilerFallback = decompiler.Selected
+			saveSettings()
 		end)
 
 		AddText("LuaExpert sends script bytecode to lua.expert when enabled.")
 		local luaExpertEnabled = AddCheckbox("Enable lua.expert fallback", Settings.Decompiler.EnableLuaExpertFallback)
 		luaExpertEnabled.OnInput:Connect(function()
 			Settings.Decompiler.EnableLuaExpertFallback = luaExpertEnabled.Toggled
+			saveSettings()
 		end)
 
 		AddText("Uploads bytecode to Luacid.")
@@ -375,6 +401,7 @@ local function main()
 		local luacidEnabled = AddCheckbox("Enable Luacid fallback", Settings.Decompiler.EnableLuacidFallback)
 		luacidEnabled.OnInput:Connect(function()
 			Settings.Decompiler.EnableLuacidFallback = luacidEnabled.Toggled
+			saveSettings()
 		end)
 		
 		local ShinyPort = AddTextbox("Shiny Decompiler Port", tostring(Settings.Decompiler.ShinyDecompilerPort), 50)
@@ -385,6 +412,7 @@ local function main()
 			else
 				if portinput > 0 and portinput <= 65535 then
 					Settings.Decompiler.ShinyDecompilerPort = portinput
+			saveSettings()
 				else
 					ShinyPort.Text = tostring(Settings.Decompiler.ShinyDecompilerPort)
 				end
@@ -394,6 +422,7 @@ local function main()
 		local preferFallback = AddCheckbox("Prefer Fallback Decompiler", Settings.Decompiler.PreferDecompilerFallback)
 		preferFallback.OnInput:Connect(function()
 			Settings.Decompiler.PreferDecompilerFallback = preferFallback.Toggled
+			saveSettings()
 		end)
 		
 		-- Save buttons below
