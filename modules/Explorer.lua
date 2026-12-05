@@ -875,6 +875,42 @@ local function main()
 		Explorer.ViewNode(nodes[obj])
 	end
 
+	-- Return the remotes already present in Explorer's instance index. This
+	-- avoids a second full-game descendant scan in the Remote Browser.
+	Explorer.GetRemoteInstances = function()
+		local remotes = {}
+
+		for obj, node in pairs(nodes) do
+			if node and not node.Del and typeof(obj) == "Instance" then
+				local ok, isRemote = pcall(function()
+					return obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction")
+				end)
+
+				if ok and isRemote then
+					table.insert(remotes, obj)
+				end
+			end
+		end
+
+		return remotes
+	end
+
+	-- Select an indexed instance and bring it into view in Explorer.
+	Explorer.SelectObj = function(obj)
+		local node = nodes[obj]
+		if not node or node.Del then
+			return false
+		end
+
+		if Explorer.Window then
+			Explorer.Window:Show()
+		end
+
+		selection:Set(node)
+		Explorer.ViewNode(node)
+		return true
+	end
+
 	Explorer.MakeNodeVisible = function(node,expandRoot)
 		if not node then return end
 
