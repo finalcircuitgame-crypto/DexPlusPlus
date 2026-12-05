@@ -703,7 +703,7 @@ Main = (function()
 			end
 
 			local lowered = result:lower()
-			local firstLine = lowered:match("^([^\\r\\n]*)") or lowered
+			local firstLine = lowered:match("^([^\r\n]*)") or lowered
 
 			-- Luacid may emit legitimate source comments such as:
 			-- "-- Luacid: preserve fresh closures ..."
