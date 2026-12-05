@@ -513,9 +513,9 @@ local function main()
 
 		searchBox:GetPropertyChangedSignal("Text"):Connect(render)
 
-		for _, button in pairs(filterButtons) do
+		for name, button in pairs(filterButtons) do
 			button.MouseLeave:Connect(function()
-				button.BackgroundColor3 = button.Name == activeFilter
+				button.BackgroundColor3 = name == activeFilter
 					and themeColor("ListSelection", Color3.fromRGB(11, 90, 175))
 					or themeColor("Button", Color3.fromRGB(60, 60, 60))
 			end)
