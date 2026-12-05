@@ -64,7 +64,7 @@ jobs:
             tag="$RELEASE_EVENT_TAG"
           elif [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             tag="$INPUT_RELEASE_TAG"
-          elif [[ "$EVENT_NAME" == "push" && "$HEAD_COMMIT_MESSAGE" =~ \\[publish-release:([^]]+)\\] ]]; then
+          elif [[ "$EVENT_NAME" == "push" && "$HEAD_COMMIT_MESSAGE" =~ \[publish-release:([^]]+)\] ]]; then
             tag="${BASH_REMATCH[1]}"
           fi
 
