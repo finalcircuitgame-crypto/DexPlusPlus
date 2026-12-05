@@ -703,6 +703,24 @@ Main = (function()
 			end
 
 			local lowered = result:lower()
+			local firstLine = lowered:match("^([^\\r\\n]*)") or lowered
+
+			-- Luacid may emit legitimate source comments such as:
+			-- "-- Luacid: preserve fresh closures ..."
+			-- Only classify our known Luacid error prefixes on the first line.
+			local luacidErrorPrefixes = {
+				"^%s*%-%-%s*luacid:%s*http%s+%d+",
+				"^%s*%-%-%s*luacid:%s*bytecode",
+				"^%s*%-%-%s*luacid:%s*api request",
+				"^%s*%-%-%s*luacid:%s*getscriptbytecode",
+				"^%s*%-%-%s*luacid:%s*disabled",
+			}
+			for _, pattern in ipairs(luacidErrorPrefixes) do
+				if firstLine:match(pattern) then
+					return true
+				end
+			end
+
 			local failureMarkers = {
 				"-- api request error",
 				"api request failed",
@@ -710,7 +728,6 @@ Main = (function()
 				"-- konstant api",
 				"-- shiny:",
 				"-- shiny ",
-				"-- luacid:",
 				"luacid api returned an error",
 				"decompiler api request failed",
 				"advanced decompiler failed",
