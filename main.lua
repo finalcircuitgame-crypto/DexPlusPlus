@@ -762,50 +762,74 @@ Main = (function()
 			return false
 		end
 
+		-- Load Advanced Decompiler only if the fallback chain actually reaches it.
+		-- This keeps remote HTTP/download/compile work out of Dex++ startup.
 		local AdvancedDecompilerCache
-		local advancedLoadResult
-		local advancedLoadOk, advancedLoadError = pcall(function()
-			local url = "https://raw.githubusercontent.com/"
-				.. Main.GitName
-				.. "/Advanced-Decompiler-V3/refs/heads/main/init.lua"
+		local advancedLoadAttempted = false
+		local advancedLoadError
 
-			local source = game:HttpGet(url, true)
-			local loader, compileError = loadstring(source)
-			if type(loader) ~= "function" then
-				error(compileError or "Advanced Decompiler did not compile")
+		local function loadAdvancedDecompiler()
+			if advancedLoadAttempted then
+				return AdvancedDecompilerCache, advancedLoadError
+			end
+			advancedLoadAttempted = true
+
+			local advancedLoadResult
+			local advancedLoadOk, loadError = pcall(function()
+				local url = "https://raw.githubusercontent.com/"
+					.. Main.GitName
+					.. "/Advanced-Decompiler-V3/refs/heads/main/init.lua"
+
+				local source = game:HttpGet(url, true)
+				local loader, compileError = loadstring(source)
+				if type(loader) ~= "function" then
+					error(compileError or "Advanced Decompiler did not compile")
+				end
+
+				advancedLoadResult = loader()
+			end)
+
+			-- Dex++'s Advanced Decompiler fork returns the provider function directly.
+			-- Also accept compatible versions that install it into the shared environment.
+			local advancedCandidate = advancedLoadResult
+			if type(advancedCandidate) ~= "function" then
+				advancedCandidate = decompilerEnvironment.decompile
+			end
+			if type(advancedCandidate) ~= "function"
+				and currentEnvironment
+				and currentEnvironment ~= decompilerEnvironment then
+				advancedCandidate = currentEnvironment.decompile
 			end
 
-			advancedLoadResult = loader()
-		end)
+			if advancedLoadOk
+				and type(advancedCandidate) == "function"
+				and advancedCandidate ~= executorDecompiler then
+				AdvancedDecompilerCache = advancedCandidate
+			else
+				advancedLoadError = advancedLoadOk
+					and "Advanced Decompiler loaded but did not expose a decompile function"
+					or tostring(loadError)
+			end
 
-		-- Dex++'s Advanced Decompiler fork returns the provider function directly.
-		-- Also accept compatible versions that install it into the shared environment.
-		local advancedCandidate = advancedLoadResult
-		if type(advancedCandidate) ~= "function" then
-			advancedCandidate = decompilerEnvironment.decompile
-		end
-		if type(advancedCandidate) ~= "function"
-			and currentEnvironment
-			and currentEnvironment ~= decompilerEnvironment then
-			advancedCandidate = currentEnvironment.decompile
-		end
+			-- Do not let loading a fallback replace the executor's own decompile().
+			decompilerEnvironment.decompile = executorDecompiler
+			if currentEnvironment and currentEnvironment ~= decompilerEnvironment then
+				currentEnvironment.decompile = executorDecompiler
+			end
 
-		if advancedLoadOk
-			and type(advancedCandidate) == "function"
-			and advancedCandidate ~= executorDecompiler then
-			AdvancedDecompilerCache = advancedCandidate
-		end
+			if advancedLoadError then
+				warn("[Dex++] Advanced Decompiler failed to load: " .. advancedLoadError)
+			end
 
-		-- Do not let loading a fallback replace the executor's own decompile().
-		decompilerEnvironment.decompile = executorDecompiler
-		if currentEnvironment and currentEnvironment ~= decompilerEnvironment then
-			currentEnvironment.decompile = executorDecompiler
+			return AdvancedDecompilerCache, advancedLoadError
 		end
 
-		if not advancedLoadOk then
-			warn("[Dex++] Advanced Decompiler failed to load: " .. tostring(advancedLoadError))
-		elseif not AdvancedDecompilerCache then
-			warn("[Dex++] Advanced Decompiler loaded but did not expose a decompile function")
+		local function AdvancedDecompilerDec(...)
+			local provider, loadError = loadAdvancedDecompiler()
+			if type(provider) ~= "function" then
+				return "-- Advanced Decompiler: " .. tostring(loadError or "provider unavailable")
+			end
+			return provider(...)
 		end
 
 		-- Normalize executor HTTP responses. Executors differ in whether they use
@@ -1083,7 +1107,7 @@ Main = (function()
 
 		local fallbackProviders = {
 			Konstant = KonstantDec,
-			AdvancedDecompiler = AdvancedDecompilerCache,
+			AdvancedDecompiler = AdvancedDecompilerDec,
 			Shiny = ShinyDec,
 			LuaExpert = LuaExpertDec,
 			Luacid = LuacidDec,
