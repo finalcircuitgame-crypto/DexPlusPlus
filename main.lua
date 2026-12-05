@@ -1130,15 +1130,32 @@ Main = (function()
 			return true
 		end
 
+		-- Remember the last fallback that returned valid source. This is scoped
+		-- to the current Dex++ session and is re-validated on every script.
+		local lastSuccessfulFallbackProvider
+
 		local function getFallbackOrder()
 			local order = {}
 			local preferred = Settings.Decompiler.DecompilerFallback
-			if fallbackProviders[preferred] and isFallbackEnabled(preferred) then
+			local remembered = lastSuccessfulFallbackProvider
+
+			-- Try the provider that most recently worked before probing slower,
+			-- previously-failing providers again. If it fails on this script,
+			-- the normal configured fallback chain still runs.
+			if remembered and fallbackProviders[remembered] and isFallbackEnabled(remembered) then
+				table.insert(order, remembered)
+			end
+
+			if preferred ~= remembered
+				and fallbackProviders[preferred]
+				and isFallbackEnabled(preferred) then
 				table.insert(order, preferred)
 			end
 
 			for _, name in ipairs(fallbackProviderOrder) do
-				if name ~= preferred and isFallbackEnabled(name) then
+				if name ~= preferred
+					and name ~= remembered
+					and isFallbackEnabled(name) then
 					table.insert(order, name)
 				end
 			end
@@ -1202,6 +1219,7 @@ Main = (function()
 					)
 
 					if ok and not isDecompileFailure(result) then
+						lastSuccessfulFallbackProvider = providerName
 						warn("[Dex++] Decompilation succeeded with " .. providerName)
 						return true, result
 					end
