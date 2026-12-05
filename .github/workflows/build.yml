@@ -18,7 +18,7 @@ on:
       release_tag:
         description: "Existing release tag to attach the freshly built out.lua to (leave blank to build only)."
         required: false
-        type: string:
+        type: string
 
 permissions:
   contents: read
