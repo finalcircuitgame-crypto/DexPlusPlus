@@ -14,6 +14,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing release tag to attach the freshly built out.lua to (leave blank to build only)."
+        required: false
+        type: string:
 
 permissions:
   contents: read
@@ -45,10 +50,36 @@ jobs:
           path: out.lua
           if-no-files-found: error
 
-      - name: Attach out.lua to published release
-        if: github.event_name == 'release' && github.event.action == 'published'
+      - name: Resolve target release tag
+        id: release_tag
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          tag=""
+          if [[ "$EVENT_NAME" == "release" ]]; then
+            tag="$RELEASE_EVENT_TAG"
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            tag="$INPUT_RELEASE_TAG"
+          elif [[ "$EVENT_NAME" == "push" && "$HEAD_COMMIT_MESSAGE" =~ \\[publish-release:([^]]+)\\] ]]; then
+            tag="${BASH_REMATCH[1]}"
+          fi
+
+          if [[ -n "$tag" ]]; then
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            echo "Release asset target: $tag"
+          else
+            echo "No release tag requested; keeping the build as an Actions artifact only."
+          fi
+
+      - name: Attach out.lua to release
+        if: steps.release_tag.outputs.tag != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.release_tag.outputs.tag }}
           files: out.lua
           fail_on_unmatched_files: true
         env:
