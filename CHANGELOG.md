@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Prioritize the configured fallback decompiler over the previously successful provider, while retaining the remembered provider as a secondary fallback.
+- Recognize Advanced Decompiler `loadstring` error output as a failure and guard against empty provider downloads.
+- Clarify that Luacid must be explicitly enabled before script bytecode is uploaded.
+
+## Unreleased
+
 - Added a read-only Remote Browser for cataloguing, filtering, and navigating to client-visible RemoteEvent and RemoteFunction instances. It does not intercept or invoke remote traffic.
 
 ## v1.0.5

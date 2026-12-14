@@ -395,6 +395,7 @@ local function main()
 			saveSettings()
 		end)
 
+		AddText("Luacid is tried first when selected and enabled.")
 		AddText("Uploads bytecode to Luacid.")
 		AddText("Free tier: 512 KB / 60 req/min.")
 		AddText("Failed bytecode may be kept 60 days.")

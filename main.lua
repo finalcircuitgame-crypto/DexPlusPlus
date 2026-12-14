@@ -706,6 +706,13 @@ Main = (function()
 			local lowered = result:lower()
 			local firstLine = lowered:match("^([^\r\n]*)") or lowered
 
+			-- Treat the Advanced Decompiler/Xeno loadstring failure as a failed
+			-- result, not as valid source code to display.
+			if firstLine:find("advanced decompiler:", 1, true)
+				or firstLine:find("invalid argument #1 to 'loadstring'", 1, true) then
+				return true
+			end
+
 			-- Luacid may emit legitimate source comments such as:
 			-- "-- Luacid: preserve fresh closures ..."
 			-- Only classify our known Luacid error prefixes on the first line.
@@ -782,6 +789,13 @@ Main = (function()
 					.. "/Advanced-Decompiler-V3/refs/heads/main/init.lua"
 
 				local source = game:HttpGet(url, true)
+				if type(source) ~= "string" or source == "" then
+					error("Advanced Decompiler download returned no source")
+				end
+				if type(loadstring) ~= "function" then
+					error("loadstring is unavailable in this environment")
+				end
+
 				local loader, compileError = loadstring(source)
 				if type(loader) ~= "function" then
 					error(compileError or "Advanced Decompiler did not compile")
@@ -1140,17 +1154,18 @@ Main = (function()
 			local preferred = Settings.Decompiler.DecompilerFallback
 			local remembered = lastSuccessfulFallbackProvider
 
-			-- Try the provider that most recently worked before probing slower,
-			-- previously-failing providers again. If it fails on this script,
-			-- the normal configured fallback chain still runs.
-			if remembered and fallbackProviders[remembered] and isFallbackEnabled(remembered) then
-				table.insert(order, remembered)
+			-- The user-selected provider always gets first try. A provider that
+			-- worked earlier in this session is only a secondary fallback; it
+			-- must never override the current preference.
+			if preferred and fallbackProviders[preferred] and isFallbackEnabled(preferred) then
+				table.insert(order, preferred)
 			end
 
-			if preferred ~= remembered
-				and fallbackProviders[preferred]
-				and isFallbackEnabled(preferred) then
-				table.insert(order, preferred)
+			if remembered ~= preferred
+				and remembered
+				and fallbackProviders[remembered]
+				and isFallbackEnabled(remembered) then
+				table.insert(order, remembered)
 			end
 
 			for _, name in ipairs(fallbackProviderOrder) do
@@ -1205,6 +1220,14 @@ Main = (function()
 				if type(env.getscriptbytecode) ~= "function" then
 					recordFailure("Fallback providers", "getscriptbytecode is unavailable")
 					return false
+				end
+
+				local preferred = Settings.Decompiler.DecompilerFallback
+				if preferred and fallbackProviders[preferred] and not isFallbackEnabled(preferred) then
+					local reason = preferred == "Luacid"
+						and "preferred provider is disabled; enable Luacid in Dex++ settings to upload bytecode to the service"
+						or "preferred provider is disabled in Dex++ settings"
+					recordFailure(preferred, reason)
 				end
 
 				for _, providerName in ipairs(getFallbackOrder()) do
