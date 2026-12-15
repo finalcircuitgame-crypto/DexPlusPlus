@@ -13,6 +13,10 @@ For specific versions, go to [releases](https://github.com/finalcircuitgame-cryp
 
 ## v1.0.5
 
+- Added a read-only Remote Browser for finding client-visible RemoteEvent and RemoteFunction instances, inspecting basic metadata, filtering results, and selecting them in Explorer. It does not monitor or invoke remote traffic.
+- Fixed decompiler fallback priority so the configured provider is attempted before the provider remembered from an earlier success.
+- Treat Advanced Decompiler loadstring diagnostics and empty provider downloads as failures, allowing fallback to continue.
+- Clarified the explicit Luacid opt-in and bytecode-upload behavior.
 - Fixed Luacid output being incorrectly rejected when valid source comments contain `-- Luacid:`.
 - Improved decompiler provider HTTP failure diagnostics, including clearer status information.
 
