@@ -262,6 +262,12 @@ local function main()
 		-- Treat these known error responses as failures instead of displaying
 		-- them as if they were valid Luau source.
 		local lowered = result:lower()
+		local firstLine = lowered:match("^([^\r\n]*)") or lowered
+		if firstLine:find("advanced decompiler:", 1, true)
+			or firstLine:find("invalid argument #1 to 'loadstring'", 1, true) then
+			return true
+		end
+
 		local failureMarkers = {
 			"-- api request error",
 			"api request failed",
