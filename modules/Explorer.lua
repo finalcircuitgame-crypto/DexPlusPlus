@@ -888,8 +888,8 @@ local function main()
 		Explorer.ViewNode(nodes[obj])
 	end
 
-	-- Return the remotes already present in Explorer's instance index. This
-	-- avoids a second full-game descendant scan in the Remote Browser.
+	-- Return remotes from branches already indexed by Explorer. Remote
+	-- Browser uses ScanRemoteInstances when it needs a complete inventory.
 	Explorer.GetRemoteInstances = function()
 		local remotes = {}
 
