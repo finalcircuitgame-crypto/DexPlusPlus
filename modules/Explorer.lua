@@ -98,6 +98,14 @@ local function main()
 		updateIndexingIndicator()
 
 		task.spawn(function()
+			if rootNode.IndexTask ~= taskToken then
+				return
+			end
+			if not expanded[rootNode] then
+				cancelIndexing(rootNode)
+				return
+			end
+
 			local parentObj = rootNode.Obj
 			local ok, children = pcall(parentObj.GetChildren, parentObj)
 			if rootNode.IndexTask ~= taskToken then
@@ -113,6 +121,10 @@ local function main()
 				-- A collapse invalidates this task token immediately. Never keep
 				-- indexing a branch after the user closes it.
 				if rootNode.IndexTask ~= taskToken then
+					return
+				end
+				if not expanded[rootNode] then
+					cancelIndexing(rootNode)
 					return
 				end
 				if nodes[parentObj] ~= rootNode then
