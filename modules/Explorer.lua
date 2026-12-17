@@ -57,6 +57,14 @@ local function main()
 	local remote_blocklist = {} -- list of remotes beng blocked, k = the remote instance, v = their old function :3
 	nodes = nodes or {}
 
+	-- Find one direct child without allocating a full GetChildren() array.
+	-- Every Roblox child is an Instance, so this determines whether a row
+	-- actually needs an expand arrow without retaining a child list.
+	local function hasDirectChildren(obj)
+		local ok, child = pcall(obj.FindFirstChildWhichIsA, obj, "Instance")
+		return ok and child ~= nil
+	end
+
 	local function updateIndexingIndicator()
 		local isIndexing = activeIndexTasks > 0
 		if Explorer.Window then
@@ -141,7 +149,7 @@ local function main()
 					if obj.Parent == parentObj then
 						local childNode = nodes[obj]
 						if not childNode then
-							childNode = {Obj = obj, Parent = rootNode, HasChildren = true}
+							childNode = {Obj = obj, Parent = rootNode, HasChildren = hasDirectChildren(obj)}
 							nodes[obj] = childNode
 							rootNode[#rootNode + 1] = childNode
 							rootNode.Sorted = nil
@@ -163,8 +171,10 @@ local function main()
 									table.remove(oldParent, oldIndex)
 								end
 								oldParent.Sorted = nil
-								if oldParent.Indexed then
+								if oldParent == nilNode then
 									oldParent.HasChildren = #oldParent > 0
+								else
+									oldParent.HasChildren = hasDirectChildren(oldParent.Obj)
 								end
 							end
 							childNode.Parent = rootNode
@@ -276,7 +286,7 @@ local function main()
 			}
 		end
 
-		local newNode = {Obj = root, Parent = par, HasChildren = true}
+		local newNode = {Obj = root, Parent = par, HasChildren = hasDirectChildren(root)}
 		nodes[root] = newNode
 		par.HasChildren = true
 
@@ -355,7 +365,13 @@ local function main()
 		recur(node)
 		node.Del = true
 		nodes[root] = nil
-		if par and par.Indexed then par.HasChildren = #par > 0 end
+		if par then
+			if par == nilNode then
+				par.HasChildren = #par > 0
+			else
+				par.HasChildren = hasDirectChildren(par.Obj)
+			end
+		end
 
 		if par and not updateDebounce and Explorer.IsNodeVisible(par) then
 			if expanded[par] then
@@ -392,7 +408,11 @@ local function main()
 		if oldPar then
 			local parPos = table.find(oldPar,node)
 			if parPos then table.remove(oldPar,parPos) end
-			if oldPar.Indexed then oldPar.HasChildren = #oldPar > 0 end
+				if oldPar == nilNode then
+					oldPar.HasChildren = #oldPar > 0
+				else
+					oldPar.HasChildren = hasDirectChildren(oldPar.Obj)
+				end
 		end
 
 		newPar.HasChildren = true
@@ -879,7 +899,7 @@ local function main()
 					renameBox.Visible = true
 				end
 
-				if (node.HasChildren or not node.Indexed or #node > 0) and expanded[node] ~= 0 then
+				if (node.HasChildren or #node > 0) and expanded[node] ~= 0 then
 					if Lib.CheckMouseInGui(entry.Indent.Expand) then
 						Explorer.MiscIcons:DisplayByKey(entry.Indent.Expand.Icon, expanded[node] and "Collapse_Over" or "Expand_Over")
 					else
@@ -1127,7 +1147,7 @@ local function main()
 				local pathObject = path[index]
 				local pathNode = nodes[pathObject]
 				if not pathNode then
-					pathNode = {Obj = pathObject, Parent = parentNode, HasChildren = true}
+					pathNode = {Obj = pathObject, Parent = parentNode, HasChildren = hasDirectChildren(pathObject)}
 					nodes[pathObject] = pathNode
 					parentNode[#parentNode + 1] = pathNode
 					parentNode.Sorted = nil
@@ -2562,7 +2582,7 @@ return search]==]
 				if combo == 2 then
 					if node.Obj:IsA("LuaSourceContainer") then
 						ScriptViewer.ViewScript(node.Obj)
-					elseif (node.HasChildren or not node.Indexed or #node > 0) and expanded[node] ~= 0 then
+					elseif (node.HasChildren or #node > 0) and expanded[node] ~= 0 then
 						setNodeExpanded(node, not expanded[node])
 						Explorer.Update()
 					end
