@@ -1,7 +1,8 @@
 # Changelog
 
-## v1.0.6 (Unreleased)
+## v1.0.7 (Unreleased)
 
+- Fixed Explorer branches appearing empty or incomplete after expansion: capture the child count and use bounded numeric iteration while releasing processed references.
 - Reduced startup memory pressure by indexing Explorer branches only when expanded.
 - Cancel in-progress branch indexing when a folder or model is collapsed; keep completed rows so reopening does not duplicate entries.
 - Show live indexing progress in the Explorer title and search field.
