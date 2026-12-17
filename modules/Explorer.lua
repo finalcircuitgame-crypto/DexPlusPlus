@@ -54,47 +54,49 @@ local function main()
 	local remote_blocklist = {} -- list of remotes beng blocked, k = the remote instance, v = their old function :3
 	nodes = nodes or {}
 
-	-- Walk descendants incrementally instead of materializing one huge
-	-- GetDescendants array and processing the entire game in one frame.
-	local function indexDescendants(rootNode, markAsNil, onProgress)
-		local pending = {{Obj = rootNode.Obj, Node = rootNode}}
-		local cursor, indexedCount = 1, 0
+	-- Index only the direct children of a node. Deeper branches are scanned
+	-- when the user expands them, preventing large places from allocating a
+	-- node for every descendant during startup.
+	local function indexChildren(rootNode, markAsNil, onProgress)
+		if not rootNode or rootNode.Indexed or rootNode.Indexing then
+			return false
+		end
 
-		while cursor <= #pending do
-			local current = pending[cursor]
-			cursor += 1
-
-			-- The root may have been removed while a yielded scan was running.
-			if nodes[current.Obj] ~= current.Node then
-				continue
+		rootNode.Indexing = true
+		task.spawn(function()
+			local parentObj = rootNode.Obj
+			local ok, children = pcall(parentObj.GetChildren, parentObj)
+			if not ok or type(children) ~= "table" then
+				rootNode.Indexing = false
+				return
 			end
 
-			local ok, children = pcall(current.Obj.GetChildren, current.Obj)
-			if ok then
-				for _, obj in ipairs(children) do
-					if nodes[obj] or obj.Parent ~= current.Obj then
-						continue
+			local scannedCount = 0
+			for _, obj in ipairs(children) do
+				if nodes[parentObj] ~= rootNode then
+					break
+				end
+
+				if obj.Parent == parentObj then
+					if not nodes[obj] then
+						local childNode = {Obj = obj, Parent = rootNode, HasChildren = true}
+						nodes[obj] = childNode
+						rootNode[#rootNode + 1] = childNode
+						rootNode.Sorted = nil
+
+						if markAsNil then
+							nilMap[obj] = true
+							nilCons[obj] = nilCons[obj] or {
+								connectSignal(obj.ChildAdded, addObject),
+								connectSignal(obj.AncestryChanged, moveObject),
+							}
+						end
 					end
 
-					local childNode = {Obj = obj, Parent = current.Node}
-					nodes[obj] = childNode
-					current.Node[#current.Node + 1] = childNode
-					current.Node.Sorted = nil
-
-					if markAsNil then
-						nilMap[obj] = true
-						nilCons[obj] = nilCons[obj] or {
-							connectSignal(obj.ChildAdded, addObject),
-							connectSignal(obj.AncestryChanged, moveObject),
-						}
-					end
-
-					pending[#pending + 1] = {Obj = obj, Node = childNode}
-					indexedCount += 1
-
-					if indexedCount % 200 == 0 then
+					scannedCount += 1
+					if scannedCount % 100 == 0 then
 						if onProgress then
-							local progressOk, progressError = pcall(onProgress, indexedCount, false)
+							local progressOk, progressError = pcall(onProgress, scannedCount, false)
 							if not progressOk then
 								warn("[Dex++] Instance indexing progress callback failed: " .. tostring(progressError))
 							end
@@ -103,16 +105,24 @@ local function main()
 					end
 				end
 			end
-		end
 
-		if onProgress then
-			local progressOk, progressError = pcall(onProgress, indexedCount, true)
-			if not progressOk then
-				warn("[Dex++] Instance indexing progress callback failed: " .. tostring(progressError))
+			rootNode.Indexing = false
+			rootNode.Indexed = true
+			rootNode.HasChildren = #rootNode > 0
+
+			if onProgress then
+				local progressOk, progressError = pcall(onProgress, scannedCount, true)
+				if not progressOk then
+					warn("[Dex++] Instance indexing progress callback failed: " .. tostring(progressError))
+				end
 			end
-		end
 
-		return indexedCount
+			if Explorer.Update and Explorer.Window and Explorer.Window:IsVisible() and expanded[rootNode] then
+				Explorer.PerformUpdate(true)
+			end
+		end)
+
+		return true
 	end
 
 	addObject = function(root)
@@ -143,8 +153,9 @@ local function main()
 			isNil = true
 		end
 
-		local newNode = {Obj = root, Parent = par}
+		local newNode = {Obj = root, Parent = par, HasChildren = true}
 		nodes[root] = newNode
+		par.HasChildren = true
 
 		-- Automatic sorting if expanded
 		if sortingEnabled and expanded[par] and par.Sorted then
@@ -179,7 +190,7 @@ local function main()
 			par.Sorted = nil
 		end
 
-		indexDescendants(newNode, isNil)
+		-- Descendants are registered as their branches are expanded.
 
 		if searchFunc and autoUpdateSearch then
 			searchFunc({newNode})
@@ -221,6 +232,7 @@ local function main()
 		recur(node)
 		node.Del = true
 		nodes[root] = nil
+		if par and par.Indexed then par.HasChildren = #par > 0 end
 
 		if par and not updateDebounce and Explorer.IsNodeVisible(par) then
 			if expanded[par] then
@@ -257,8 +269,10 @@ local function main()
 		if oldPar then
 			local parPos = table.find(oldPar,node)
 			if parPos then table.remove(oldPar,parPos) end
+			if oldPar.Indexed then oldPar.HasChildren = #oldPar > 0 end
 		end
 
+		newPar.HasChildren = true
 		node.Id = nil
 		node.Parent = newPar
 
@@ -688,9 +702,10 @@ local function main()
 
 		newEntry.Indent.Expand.MouseButton1Down:Connect(function()
 			local node = tree[index + Explorer.Index]
-			if not node or #node == 0 then return end
+			if not node or (node.Indexed and #node == 0) then return end
 
 			expanded[node] = not expanded[node]
+			if expanded[node] then indexChildren(node, nilMap[node.Obj]) end
 			Explorer.Update()
 			Explorer.Refresh()
 		end)
@@ -742,7 +757,7 @@ local function main()
 					renameBox.Visible = true
 				end
 
-				if #node > 0 and expanded[node] ~= 0 then
+				if (node.HasChildren or not node.Indexed or #node > 0) and expanded[node] ~= 0 then
 					if Lib.CheckMouseInGui(entry.Indent.Expand) then
 						Explorer.MiscIcons:DisplayByKey(entry.Indent.Expand.Icon, expanded[node] and "Collapse_Over" or "Expand_Over")
 					else
@@ -2321,8 +2336,9 @@ return search]==]
 				if combo == 2 then
 					if node.Obj:IsA("LuaSourceContainer") then
 						ScriptViewer.ViewScript(node.Obj)
-					elseif #node > 0 and expanded[node] ~= 0 then
+					elseif (node.HasChildren or not node.Indexed or #node > 0) and expanded[node] ~= 0 then
 						expanded[node] = not expanded[node]
+						if expanded[node] then indexChildren(node, nilMap[node.Obj]) end
 						Explorer.Update()
 					end
 				end
@@ -2646,7 +2662,7 @@ return search]==]
 		autoUpdateSearch = Settings.Explorer.AutoUpdateSearch
 
 		-- Fill in nodes
-		nodes[game] = {Obj = game}
+		nodes[game] = {Obj = game, HasChildren = true}
 		expanded[nodes[game]] = true
 
 		-- Nil Instances
@@ -2656,7 +2672,7 @@ return search]==]
 
 		Explorer.SetupConnections()
 
-		indexDescendants(nodes[game], false, onProgress)
+		indexChildren(nodes[game], false, onProgress)
 	end
 
 	return Explorer
