@@ -2608,7 +2608,7 @@ return search]==]
 				if combo == 2 then
 					if node.Obj:IsA("LuaSourceContainer") then
 						ScriptViewer.ViewScript(node.Obj)
-					elseif (node.HasChildren or #node > 0) and expanded[node] ~= 0 then
+					elseif node.HasChildren and expanded[node] ~= 0 then
 						setNodeExpanded(node, not expanded[node])
 						Explorer.Update()
 					end
