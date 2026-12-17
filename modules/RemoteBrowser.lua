@@ -312,24 +312,39 @@ local function main()
 	end
 
 	local function refreshInventory()
-		local ok, remotes = pcall(Explorer.GetRemoteInstances)
-		if not ok or type(remotes) ~= "table" then
-			statusLabel.Text = "Could not read Explorer's instance index."
-			return
-		end
+		statusLabel.Text = "Scanning the game for remotes..."
+		local ok, started = pcall(Explorer.ScanRemoteInstances,
+			function(remotes, scannedCount)
+				local refreshed = {}
+				for _, object in ipairs(remotes) do
+					if isRemote(object) and object.Parent then
+						refreshed[object] = true
+					end
+				end
 
-		local refreshed = {}
-		for _, object in ipairs(remotes) do
-			if isRemote(object) then
-				refreshed[object] = true
+				-- Preserve remotes discovered by live DescendantAdded events while
+				-- the scan was running, while dropping anything already removed.
+				for object in pairs(remoteSet) do
+					if object.Parent and isRemote(object) then
+						refreshed[object] = true
+					end
+				end
+				remoteSet = refreshed
+
+				if selectedRemote and not remoteSet[selectedRemote] then
+					selectedRemote = nil
+				end
+				statusLabel.Text = ("Scanned %d instances."):format(scannedCount)
+				render()
+			end,
+			function(scannedCount)
+				statusLabel.Text = ("Scanning... %d instances checked"):format(scannedCount)
 			end
-		end
-		remoteSet = refreshed
+		)
 
-		if selectedRemote and not remoteSet[selectedRemote] then
-			selectedRemote = nil
+		if not ok or not started then
+			statusLabel.Text = "Could not start the remote inventory scan."
 		end
-		render()
 	end
 
 	local function setFilter(filterName)
@@ -521,8 +536,7 @@ local function main()
 			end)
 		end
 		setFilter("All")
-
-		refreshInventory()
+		statusLabel.Text = "Press Refresh to scan the current game for remotes."
 
 		table.insert(connections, game.DescendantAdded:Connect(function(object)
 			if isRemote(object) then

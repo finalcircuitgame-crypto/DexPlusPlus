@@ -2323,7 +2323,7 @@ Main = (function()
 			{"Explorer", function()
 				Explorer.Init(function(indexedCount, done)
 					intro.SetProgress(
-						("Indexing game instances: %d%s"):format(indexedCount, done and " indexed" or "..."),
+						("Preparing Explorer roots: %d top-level objects%s"):format(indexedCount, done and " ready" or "..."),
 						0.812
 					)
 				end)
