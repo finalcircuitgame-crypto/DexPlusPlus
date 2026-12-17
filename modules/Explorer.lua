@@ -100,32 +100,6 @@ local function main()
 
 		task.spawn(function()
 			local taskOk, taskError = pcall(function()
-			if rootNode.IndexTask ~= taskToken then
-				return
-			end
-			if not expanded[rootNode] then
-				cancelIndexing(rootNode)
-				return
-			end
-
-			local parentObj = rootNode.Obj
-			local ok, children = pcall(parentObj.GetChildren, parentObj)
-			if rootNode.IndexTask ~= taskToken then
-				return
-			end
-			if not ok or type(children) ~= "table" then
-				cancelIndexing(rootNode)
-				return
-			end
-
-			local scannedCount = 0
-			-- Use a numeric bound: clearing each processed slot makes ipairs stop
-			-- at the first nil, which previously left most expanded branches empty.
-			local childCount = #children
-			for index = 1, childCount do
-				local obj = children[index]
-				-- A collapse invalidates this task token immediately. Never keep
-				-- indexing a branch after the user closes it.
 				if rootNode.IndexTask ~= taskToken then
 					return
 				end
@@ -133,95 +107,121 @@ local function main()
 					cancelIndexing(rootNode)
 					return
 				end
-				if nodes[parentObj] ~= rootNode then
+
+				local parentObj = rootNode.Obj
+				local ok, children = pcall(parentObj.GetChildren, parentObj)
+				if rootNode.IndexTask ~= taskToken then
+					return
+				end
+				if not ok or type(children) ~= "table" then
 					cancelIndexing(rootNode)
 					return
 				end
 
-				if obj.Parent == parentObj then
-					local childNode = nodes[obj]
-					if not childNode then
-						childNode = {Obj = obj, Parent = rootNode, HasChildren = true}
-						nodes[obj] = childNode
-						rootNode[#rootNode + 1] = childNode
-						rootNode.Sorted = nil
+				local scannedCount = 0
+				-- Use a numeric bound: clearing each processed slot makes ipairs stop
+				-- at the first nil, which previously left most expanded branches empty.
+				local childCount = #children
+				for index = 1, childCount do
+					local obj = children[index]
+					-- A collapse invalidates this task token immediately. Never keep
+					-- indexing a branch after the user closes it.
+					if rootNode.IndexTask ~= taskToken then
+						return
+					end
+					if not expanded[rootNode] then
+						cancelIndexing(rootNode)
+						return
+					end
+					if nodes[parentObj] ~= rootNode then
+						cancelIndexing(rootNode)
+						return
+					end
 
-						if markAsNil then
-							nilMap[obj] = true
-							nilCons[obj] = nilCons[obj] or {
-								connectSignal(obj.ChildAdded, addObject),
-								connectSignal(obj.AncestryChanged, moveObject),
-							}
-						end
-					elseif childNode.Parent ~= rootNode then
-						-- A prior ancestry event may have seen this instance while its
-						-- new parent was still unindexed. Re-home that existing node now.
-						local oldParent = childNode.Parent
-						if oldParent then
-							local oldIndex = table.find(oldParent, childNode)
-							if oldIndex then
-								table.remove(oldParent, oldIndex)
+					if obj.Parent == parentObj then
+						local childNode = nodes[obj]
+						if not childNode then
+							childNode = {Obj = obj, Parent = rootNode, HasChildren = true}
+							nodes[obj] = childNode
+							rootNode[#rootNode + 1] = childNode
+							rootNode.Sorted = nil
+
+							if markAsNil then
+								nilMap[obj] = true
+								nilCons[obj] = nilCons[obj] or {
+									connectSignal(obj.ChildAdded, addObject),
+									connectSignal(obj.AncestryChanged, moveObject),
+								}
 							end
-							oldParent.Sorted = nil
-							if oldParent.Indexed then
-								oldParent.HasChildren = #oldParent > 0
+						elseif childNode.Parent ~= rootNode then
+							-- A prior ancestry event may have seen this instance while its
+							-- new parent was still unindexed. Re-home that existing node now.
+							local oldParent = childNode.Parent
+							if oldParent then
+								local oldIndex = table.find(oldParent, childNode)
+								if oldIndex then
+									table.remove(oldParent, oldIndex)
+								end
+								oldParent.Sorted = nil
+								if oldParent.Indexed then
+									oldParent.HasChildren = #oldParent > 0
+								end
+							end
+							childNode.Parent = rootNode
+							childNode.Del = nil
+							rootNode[#rootNode + 1] = childNode
+							rootNode.Sorted = nil
+						end
+
+						-- Keep discovered or re-homed nodes in sync with an active search.
+						if searchFunc and autoUpdateSearch then
+							searchFunc({childNode})
+						end
+
+						scannedCount += 1
+						totalIndexedInstances += 1
+					end
+
+					-- Drop processed references from GetChildren's result before
+					-- yielding, reducing the peak memory held by very wide folders.
+					children[index] = nil
+
+					if scannedCount > 0 and scannedCount % 100 == 0 then
+						updateIndexingIndicator()
+						if onProgress then
+							local progressOk, progressError = pcall(onProgress, scannedCount, false)
+							if not progressOk then
+								warn("[Dex++] Instance indexing progress callback failed: " .. tostring(progressError))
 							end
 						end
-						childNode.Parent = rootNode
-						childNode.Del = nil
-						rootNode[#rootNode + 1] = childNode
-						rootNode.Sorted = nil
+						task.wait()
 					end
-
-					-- Keep discovered or re-homed nodes in sync with an active search.
-					if searchFunc and autoUpdateSearch then
-						searchFunc({childNode})
-					end
-
-					scannedCount += 1
-					totalIndexedInstances += 1
 				end
 
-				-- Drop processed references from GetChildren's result before
-				-- yielding, reducing the peak memory held by very wide folders.
-				children[index] = nil
+				if rootNode.IndexTask ~= taskToken then
+					return
+				end
 
-				if scannedCount > 0 and scannedCount % 100 == 0 then
-					updateIndexingIndicator()
-					if onProgress then
-						local progressOk, progressError = pcall(onProgress, scannedCount, false)
-						if not progressOk then
-							warn("[Dex++] Instance indexing progress callback failed: " .. tostring(progressError))
-						end
+				rootNode.IndexTask = nil
+				rootNode.Indexing = false
+				rootNode.Indexed = true
+				rootNode.HasChildren = #rootNode > 0
+				activeIndexTasks = math.max(0, activeIndexTasks - 1)
+				updateIndexingIndicator()
+
+				if onProgress then
+					local progressOk, progressError = pcall(onProgress, scannedCount, true)
+					if not progressOk then
+						warn("[Dex++] Instance indexing progress callback failed: " .. tostring(progressError))
 					end
-					task.wait()
 				end
-			end
 
-			if rootNode.IndexTask ~= taskToken then
-				return
-			end
-
-			rootNode.IndexTask = nil
-			rootNode.Indexing = false
-			rootNode.Indexed = true
-			rootNode.HasChildren = #rootNode > 0
-			activeIndexTasks = math.max(0, activeIndexTasks - 1)
-			updateIndexingIndicator()
-
-			if onProgress then
-				local progressOk, progressError = pcall(onProgress, scannedCount, true)
-				if not progressOk then
-					warn("[Dex++] Instance indexing progress callback failed: " .. tostring(progressError))
+				-- Force a fresh tree build after indexing. PerformUpdate is debounced
+				-- through a shared boolean and can drop this completion refresh when
+				-- another update coroutine consumes that flag first.
+				if Explorer.Update and Explorer.Window and Explorer.Window:IsVisible() then
+					Explorer.ForceUpdate()
 				end
-			end
-
-			-- Force a fresh tree build after indexing. PerformUpdate is debounced
-			-- through a shared boolean and can drop this completion refresh when
-			-- another update coroutine consumes that flag first.
-			if Explorer.Update and Explorer.Window and Explorer.Window:IsVisible() then
-				Explorer.ForceUpdate()
-			end
 			end)
 
 			if not taskOk then
@@ -229,8 +229,8 @@ local function main()
 					rootNode.IndexTask = nil
 					rootNode.Indexing = false
 					activeIndexTasks = math.max(0, activeIndexTasks - 1)
-					updateIndexingIndicator()
 				end
+				pcall(updateIndexingIndicator)
 				warn("[Dex++] Explorer branch indexing failed: " .. tostring(taskError))
 			end
 		end)
