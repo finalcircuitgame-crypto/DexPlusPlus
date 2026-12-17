@@ -434,11 +434,11 @@ local function main()
 		if oldPar then
 			local parPos = table.find(oldPar,node)
 			if parPos then table.remove(oldPar,parPos) end
-				if oldPar == nilNode then
-					oldPar.HasChildren = hasLiveNodeChildren(oldPar)
-				else
-					oldPar.HasChildren = hasDirectChildren(oldPar.Obj)
-				end
+			if oldPar == nilNode then
+				oldPar.HasChildren = hasLiveNodeChildren(oldPar)
+			else
+				oldPar.HasChildren = hasDirectChildren(oldPar.Obj)
+			end
 		end
 
 		newPar.HasChildren = true
