@@ -138,16 +138,12 @@ local function main()
 				end
 
 				if obj.Parent == parentObj then
-					if not nodes[obj] then
-						local childNode = {Obj = obj, Parent = rootNode, HasChildren = true}
+					local childNode = nodes[obj]
+					if not childNode then
+						childNode = {Obj = obj, Parent = rootNode, HasChildren = true}
 						nodes[obj] = childNode
 						rootNode[#rootNode + 1] = childNode
 						rootNode.Sorted = nil
-
-						-- Keep newly discovered nodes in sync with an active search.
-						if searchFunc and autoUpdateSearch then
-							searchFunc({childNode})
-						end
 
 						if markAsNil then
 							nilMap[obj] = true
@@ -156,6 +152,29 @@ local function main()
 								connectSignal(obj.AncestryChanged, moveObject),
 							}
 						end
+					elseif childNode.Parent ~= rootNode then
+						-- A prior ancestry event may have seen this instance while its
+						-- new parent was still unindexed. Re-home that existing node now.
+						local oldParent = childNode.Parent
+						if oldParent then
+							local oldIndex = table.find(oldParent, childNode)
+							if oldIndex then
+								table.remove(oldParent, oldIndex)
+							end
+							oldParent.Sorted = nil
+							if oldParent.Indexed then
+								oldParent.HasChildren = #oldParent > 0
+							end
+						end
+						childNode.Parent = rootNode
+						childNode.Del = nil
+						rootNode[#rootNode + 1] = childNode
+						rootNode.Sorted = nil
+					end
+
+					-- Keep discovered or re-homed nodes in sync with an active search.
+					if searchFunc and autoUpdateSearch then
+						searchFunc({childNode})
 					end
 
 					scannedCount += 1
