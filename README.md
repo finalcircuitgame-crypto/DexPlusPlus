@@ -14,6 +14,7 @@ For specific versions, go to [releases](https://github.com/finalcircuitgame-cryp
 ## v1.0.7 (Unreleased)
 
 - Fixed Explorer branches appearing empty or incomplete after expansion by iterating the captured child count instead of using `ipairs` while clearing entries.
+- Ensure the final tree refresh cannot be dropped by overlapping debounced updates, and include lazy-indexed children in active search results.
 - Index Explorer branches only when expanded, cancel indexing when collapsed, and display live indexing progress.
 - Defer the Remote Browser's full hierarchy scan until Refresh is requested.
 
