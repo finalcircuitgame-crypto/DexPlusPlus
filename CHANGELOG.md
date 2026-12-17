@@ -4,6 +4,8 @@
 
 - Make the post-index Explorer rebuild bypass the lossy refresh debounce, and serialize queued refresh requests so overlapping updates cannot suppress the final UI refresh.
 - Add newly indexed children to the active search result set so expanded branches remain visible while searching.
+- Recover cleanly and report an Explorer indexing task error instead of leaving the branch stuck in an indexing state.
+- Re-home previously known instances when they are discovered under a parent that was not indexed when an ancestry event fired.
 - Fixed Explorer branches appearing empty or incomplete after expansion: capture the child count and use bounded numeric iteration while releasing processed references.
 - Reduced startup memory pressure by indexing Explorer branches only when expanded.
 - Cancel in-progress branch indexing when a folder or model is collapsed; keep completed rows so reopening does not duplicate entries.
