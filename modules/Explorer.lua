@@ -47,6 +47,7 @@ local function main()
 	local sortingEnabled,autoUpdateSearch
 	local table,math = table,math
 	local nilMap,nilCons = {},{}
+	local remoteScanToken
 	local connectSignal = game.DescendantAdded.Connect
 	local addObject,removeObject,moveObject = nil,nil,nil
 
@@ -128,7 +129,6 @@ local function main()
 	addObject = function(root)
 		if nodes[root] then return end
 
-		local isNil = false
 		local rootParObj = ffa(root,"Instance")
 		local par = nodes[rootParObj]
 
@@ -140,7 +140,6 @@ local function main()
 					connectSignal(root.AncestryChanged,moveObject),
 				}
 				par = nilNode
-				isNil = true
 			else
 				return
 			end
@@ -150,7 +149,6 @@ local function main()
 				connectSignal(root.ChildAdded,addObject),
 				connectSignal(root.AncestryChanged,moveObject),
 			}
-			isNil = true
 		end
 
 		local newNode = {Obj = root, Parent = par, HasChildren = true}
@@ -910,9 +908,103 @@ local function main()
 		return remotes
 	end
 
+	-- Scan the full hierarchy only when explicitly requested by Remote Browser.
+	-- A depth-first stack keeps memory bounded by the current path instead of
+	-- retaining a second full-place descendant queue.
+	Explorer.ScanRemoteInstances = function(onComplete, onProgress)
+		local scanToken = {}
+		remoteScanToken = scanToken
+
+		task.spawn(function()
+			local remotes = {}
+			local ok, rootChildren = pcall(game.GetChildren, game)
+			if not ok or type(rootChildren) ~= "table" then
+				if remoteScanToken == scanToken and onComplete then
+					pcall(onComplete, remotes, 0)
+				end
+				return
+			end
+
+			local stack = {{Obj = game, Children = rootChildren, Index = 1}}
+			local scannedCount = 0
+
+			while #stack > 0 do
+				if remoteScanToken ~= scanToken then
+					return
+				end
+
+				local frame = stack[#stack]
+				local child = frame.Children[frame.Index]
+				if not child then
+					table.remove(stack)
+				else
+					frame.Index += 1
+					if child.Parent == frame.Obj then
+						local isRemoteOk, isRemote = pcall(function()
+							return child:IsA("RemoteEvent") or child:IsA("RemoteFunction")
+						end)
+						if isRemoteOk and isRemote then
+							remotes[#remotes + 1] = child
+						end
+
+						local childrenOk, children = pcall(child.GetChildren, child)
+						if childrenOk and type(children) == "table" and #children > 0 then
+							stack[#stack + 1] = {Obj = child, Children = children, Index = 1}
+						end
+
+						scannedCount += 1
+						if scannedCount % 250 == 0 then
+							if onProgress then
+								pcall(onProgress, scannedCount)
+							end
+							task.wait()
+						end
+					end
+				end
+			end
+
+			if remoteScanToken == scanToken and onComplete then
+				pcall(onComplete, remotes, scannedCount)
+			end
+		end)
+
+		return true
+	end
+
 	-- Select an indexed instance and bring it into view in Explorer.
 	Explorer.SelectObj = function(obj)
 		local node = nodes[obj]
+		if not node then
+			local path = {}
+			local current = obj
+			while current and current ~= game do
+				path[#path + 1] = current
+				current = current.Parent
+			end
+			if current ~= game then
+				return false
+			end
+
+			local parentNode = nodes[game]
+			if not parentNode then
+				return false
+			end
+
+			for index = #path, 1, -1 do
+				local pathObject = path[index]
+				local pathNode = nodes[pathObject]
+				if not pathNode then
+					pathNode = {Obj = pathObject, Parent = parentNode, HasChildren = true}
+					nodes[pathObject] = pathNode
+					parentNode[#parentNode + 1] = pathNode
+					parentNode.Sorted = nil
+					parentNode.HasChildren = true
+				end
+				parentNode = pathNode
+			end
+			node = nodes[obj]
+		end
+
 		if not node or node.Del then
 			return false
 		end
@@ -940,6 +1032,7 @@ local function main()
 		while currentNode do
 			hasExpanded = true
 			expanded[currentNode] = true
+			indexChildren(currentNode, nilMap[currentNode.Obj])
 			currentNode = currentNode.Parent
 		end
 
