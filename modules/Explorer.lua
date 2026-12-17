@@ -99,6 +99,7 @@ local function main()
 		updateIndexingIndicator()
 
 		task.spawn(function()
+			local taskOk, taskError = pcall(function()
 			if rootNode.IndexTask ~= taskToken then
 				return
 			end
@@ -220,6 +221,17 @@ local function main()
 			-- another update coroutine consumes that flag first.
 			if Explorer.Update and Explorer.Window and Explorer.Window:IsVisible() then
 				Explorer.ForceUpdate()
+			end
+			end)
+
+			if not taskOk then
+				if rootNode.IndexTask == taskToken then
+					rootNode.IndexTask = nil
+					rootNode.Indexing = false
+					activeIndexTasks = math.max(0, activeIndexTasks - 1)
+					updateIndexingIndicator()
+				end
+				warn("[Dex++] Explorer branch indexing failed: " .. tostring(taskError))
 			end
 		end)
 
