@@ -48,6 +48,7 @@ local function main()
 	local table,math = table,math
 	local nilMap,nilCons = {},{}
 	local remoteScanToken
+	local activeIndexTasks, totalIndexedInstances = 0, 0
 	local connectSignal = game.DescendantAdded.Connect
 	local addObject,removeObject,moveObject = nil,nil,nil
 
@@ -55,27 +56,80 @@ local function main()
 	local remote_blocklist = {} -- list of remotes beng blocked, k = the remote instance, v = their old function :3
 	nodes = nodes or {}
 
-	-- Index only the direct children of a node. Deeper branches are scanned
-	-- when the user expands them, preventing large places from allocating a
-	-- node for every descendant during startup.
+	local function updateIndexingIndicator()
+		local isIndexing = activeIndexTasks > 0
+		if Explorer.Window then
+			local title = isIndexing
+				and ("Explorer (Indexing: %d)"):format(totalIndexedInstances)
+				or "Explorer"
+			Explorer.Window:SetTitle(title)
+		end
+
+		local searchBar = Explorer.GuiElems and Explorer.GuiElems.SearchBar
+		if searchBar then
+			searchBar.PlaceholderText = isIndexing
+				and ("Indexing... %d instances scanned"):format(totalIndexedInstances)
+				or "Search workspace"
+		end
+	end
+
+	-- Each expansion indexes only the direct children of that row. Cancelling
+	-- an expansion stops its pending work; already-added rows are retained.
+	local function cancelIndexing(rootNode)
+		if not rootNode or not rootNode.IndexTask then
+			return
+		end
+
+		rootNode.IndexTask = nil
+		rootNode.Indexing = false
+		activeIndexTasks = math.max(0, activeIndexTasks - 1)
+		updateIndexingIndicator()
+	end
+
 	local function indexChildren(rootNode, markAsNil, onProgress)
 		if not rootNode or rootNode.Indexed or rootNode.Indexing then
 			return false
 		end
 
+		local taskToken = {}
+		rootNode.IndexTask = taskToken
 		rootNode.Indexing = true
+		activeIndexTasks += 1
+		updateIndexingIndicator()
+
 		task.spawn(function()
+			if rootNode.IndexTask ~= taskToken then
+				return
+			end
+			if not expanded[rootNode] then
+				cancelIndexing(rootNode)
+				return
+			end
+
 			local parentObj = rootNode.Obj
 			local ok, children = pcall(parentObj.GetChildren, parentObj)
+			if rootNode.IndexTask ~= taskToken then
+				return
+			end
 			if not ok or type(children) ~= "table" then
-				rootNode.Indexing = false
+				cancelIndexing(rootNode)
 				return
 			end
 
 			local scannedCount = 0
-			for _, obj in ipairs(children) do
+			for index, obj in ipairs(children) do
+				-- A collapse invalidates this task token immediately. Never keep
+				-- indexing a branch after the user closes it.
+				if rootNode.IndexTask ~= taskToken then
+					return
+				end
+				if not expanded[rootNode] then
+					cancelIndexing(rootNode)
+					return
+				end
 				if nodes[parentObj] ~= rootNode then
-					break
+					cancelIndexing(rootNode)
+					return
 				end
 
 				if obj.Parent == parentObj then
@@ -95,21 +149,35 @@ local function main()
 					end
 
 					scannedCount += 1
-					if scannedCount % 100 == 0 then
-						if onProgress then
-							local progressOk, progressError = pcall(onProgress, scannedCount, false)
-							if not progressOk then
-								warn("[Dex++] Instance indexing progress callback failed: " .. tostring(progressError))
-							end
+					totalIndexedInstances += 1
+				end
+
+				-- Drop processed references from GetChildren's result before
+				-- yielding, reducing the peak memory held by very wide folders.
+				children[index] = nil
+
+				if scannedCount > 0 and scannedCount % 100 == 0 then
+					updateIndexingIndicator()
+					if onProgress then
+						local progressOk, progressError = pcall(onProgress, scannedCount, false)
+						if not progressOk then
+							warn("[Dex++] Instance indexing progress callback failed: " .. tostring(progressError))
 						end
-						task.wait()
 					end
+					task.wait()
 				end
 			end
 
+			if rootNode.IndexTask ~= taskToken then
+				return
+			end
+
+			rootNode.IndexTask = nil
 			rootNode.Indexing = false
 			rootNode.Indexed = true
 			rootNode.HasChildren = #rootNode > 0
+			activeIndexTasks = math.max(0, activeIndexTasks - 1)
+			updateIndexingIndicator()
 
 			if onProgress then
 				local progressOk, progressError = pcall(onProgress, scannedCount, true)
@@ -124,6 +192,19 @@ local function main()
 		end)
 
 		return true
+	end
+
+	local function setNodeExpanded(node, shouldExpand)
+		if not node then
+			return
+		end
+
+		expanded[node] = shouldExpand
+		if shouldExpand then
+			indexChildren(node, nilMap[node.Obj])
+		else
+			cancelIndexing(node)
+		end
 	end
 
 	addObject = function(root)
@@ -702,8 +783,7 @@ local function main()
 			local node = tree[index + Explorer.Index]
 			if not node or (node.Indexed and #node == 0) then return end
 
-			expanded[node] = not expanded[node]
-			if expanded[node] then indexChildren(node, nilMap[node.Obj]) end
+			setNodeExpanded(node, not expanded[node])
 			Explorer.Update()
 			Explorer.Refresh()
 		end)
@@ -2430,8 +2510,7 @@ return search]==]
 					if node.Obj:IsA("LuaSourceContainer") then
 						ScriptViewer.ViewScript(node.Obj)
 					elseif (node.HasChildren or not node.Indexed or #node > 0) and expanded[node] ~= 0 then
-						expanded[node] = not expanded[node]
-						if expanded[node] then indexChildren(node, nilMap[node.Obj]) end
+						setNodeExpanded(node, not expanded[node])
 						Explorer.Update()
 					end
 				end
