@@ -65,6 +65,15 @@ local function main()
 		return ok and child ~= nil
 	end
 
+	local function hasLiveNodeChildren(node)
+		for index = 1, #node do
+			if not node[index].Del then
+				return true
+			end
+		end
+		return false
+	end
+
 	local function updateIndexingIndicator()
 		local isIndexing = activeIndexTasks > 0
 		if Explorer.Window then
@@ -152,6 +161,7 @@ local function main()
 							childNode = {Obj = obj, Parent = rootNode, HasChildren = hasDirectChildren(obj)}
 							nodes[obj] = childNode
 							rootNode[#rootNode + 1] = childNode
+							rootNode.HasChildren = true
 							rootNode.Sorted = nil
 
 							if markAsNil then
@@ -172,7 +182,7 @@ local function main()
 								end
 								oldParent.Sorted = nil
 								if oldParent == nilNode then
-									oldParent.HasChildren = #oldParent > 0
+									oldParent.HasChildren = hasLiveNodeChildren(oldParent)
 								else
 									oldParent.HasChildren = hasDirectChildren(oldParent.Obj)
 								end
@@ -215,7 +225,7 @@ local function main()
 				rootNode.IndexTask = nil
 				rootNode.Indexing = false
 				rootNode.Indexed = true
-				rootNode.HasChildren = #rootNode > 0
+				rootNode.HasChildren = hasDirectChildren(parentObj)
 				activeIndexTasks = math.max(0, activeIndexTasks - 1)
 				updateIndexingIndicator()
 
@@ -367,14 +377,10 @@ local function main()
 		nodes[root] = nil
 		if par then
 			if par == nilNode then
-				par.HasChildren = #par > 0
-			elseif par.Indexed then
-				-- The indexed node list is complete, so it is the cheapest
-				-- authoritative count after removing this row.
-				par.HasChildren = #par > 0
+				par.HasChildren = hasLiveNodeChildren(par)
 			else
-				-- DescendantRemoving fires before Parent changes. Check an
-				-- unindexed parent after the hierarchy mutation has completed.
+				-- DescendantRemoving fires before Parent changes. Check after the
+				-- hierarchy mutation for both indexed and not-yet-indexed parents.
 				local parentObj = par.Obj
 				task.defer(function()
 					if nodes[parentObj] ~= par then
@@ -429,7 +435,7 @@ local function main()
 			local parPos = table.find(oldPar,node)
 			if parPos then table.remove(oldPar,parPos) end
 				if oldPar == nilNode then
-					oldPar.HasChildren = #oldPar > 0
+					oldPar.HasChildren = hasLiveNodeChildren(oldPar)
 				else
 					oldPar.HasChildren = hasDirectChildren(oldPar.Obj)
 				end
@@ -919,7 +925,7 @@ local function main()
 					renameBox.Visible = true
 				end
 
-				if (node.HasChildren or #node > 0) and expanded[node] ~= 0 then
+				if node.HasChildren and expanded[node] ~= 0 then
 					if Lib.CheckMouseInGui(entry.Indent.Expand) then
 						Explorer.MiscIcons:DisplayByKey(entry.Indent.Expand.Icon, expanded[node] and "Collapse_Over" or "Expand_Over")
 					else
