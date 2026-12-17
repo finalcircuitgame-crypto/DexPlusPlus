@@ -368,8 +368,28 @@ local function main()
 		if par then
 			if par == nilNode then
 				par.HasChildren = #par > 0
+			elseif par.Indexed then
+				-- The indexed node list is complete, so it is the cheapest
+				-- authoritative count after removing this row.
+				par.HasChildren = #par > 0
 			else
-				par.HasChildren = hasDirectChildren(par.Obj)
+				-- DescendantRemoving fires before Parent changes. Check an
+				-- unindexed parent after the hierarchy mutation has completed.
+				local parentObj = par.Obj
+				task.defer(function()
+					if nodes[parentObj] ~= par then
+						return
+					end
+
+					local hadChildren = par.HasChildren
+					par.HasChildren = hasDirectChildren(parentObj)
+					if hadChildren ~= par.HasChildren
+						and Explorer.Window
+						and Explorer.Window:IsVisible()
+						and Explorer.IsNodeVisible(par) then
+						Explorer.ForceUpdate()
+					end
+				end)
 			end
 		end
 
