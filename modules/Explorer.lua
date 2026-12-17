@@ -117,7 +117,11 @@ local function main()
 			end
 
 			local scannedCount = 0
-			for index, obj in ipairs(children) do
+			-- Use a numeric bound: clearing each processed slot makes ipairs stop
+			-- at the first nil, which previously left most expanded branches empty.
+			local childCount = #children
+			for index = 1, childCount do
+				local obj = children[index]
 				-- A collapse invalidates this task token immediately. Never keep
 				-- indexing a branch after the user closes it.
 				if rootNode.IndexTask ~= taskToken then
