@@ -40,6 +40,7 @@ local function main()
 	local ffa = game.FindFirstAncestorWhichIsA
 	local getTextSize = service.TextService.GetTextSize
 	local updateDebounce,refreshDebounce = false,false
+	local updateGeneration = 0
 	local nilNode = {Obj = Instance.new("Folder")}
 	local idCounter = 0
 	local scrollV,scrollH,clipboard
@@ -143,6 +144,11 @@ local function main()
 						rootNode[#rootNode + 1] = childNode
 						rootNode.Sorted = nil
 
+						-- Keep newly discovered nodes in sync with an active search.
+						if searchFunc and autoUpdateSearch then
+							searchFunc({childNode})
+						end
+
 						if markAsNil then
 							nilMap[obj] = true
 							nilCons[obj] = nilCons[obj] or {
@@ -190,8 +196,11 @@ local function main()
 				end
 			end
 
-			if Explorer.Update and Explorer.Window and Explorer.Window:IsVisible() and expanded[rootNode] then
-				Explorer.PerformUpdate(true)
+			-- Force a fresh tree build after indexing. PerformUpdate is debounced
+			-- through a shared boolean and can drop this completion refresh when
+			-- another update coroutine consumes that flag first.
+			if Explorer.Update and Explorer.Window then
+				Explorer.ForceUpdate()
 			end
 		end)
 
@@ -866,9 +875,16 @@ local function main()
 	end
 
 	Explorer.PerformUpdate = function(instant)
+		updateGeneration += 1
+		local requestGeneration = updateGeneration
 		updateDebounce = true
-		Lib.FastWait(not instant and 0.1)
-		if not updateDebounce then return end
+		if instant then
+			Lib.FastWait()
+		else
+			Lib.FastWait(0.1)
+		end
+		-- Only the newest queued update may consume the pending request.
+		if requestGeneration ~= updateGeneration then return end
 		updateDebounce = false
 		if not Explorer.Window:IsVisible() then return end
 		Explorer.Update()
@@ -876,6 +892,8 @@ local function main()
 	end
 
 	Explorer.ForceUpdate = function(norefresh)
+		-- Invalidate queued debounced updates before rebuilding synchronously.
+		updateGeneration += 1
 		updateDebounce = false
 		Explorer.Update()
 		if not norefresh then Explorer.Refresh() end
