@@ -1,6 +1,12 @@
 # Changelog
 
-## v1.0.7 (Unreleased)
+## v1.0.8 (Unreleased)
+
+- Show expand arrows only when an instance has actual direct children; unindexed empty instances no longer appear expandable.
+- Detect a direct child without allocating a full GetChildren() array, preserving lazy-indexing memory savings.
+- Keep arrow state accurate when children are added, removed, or reparented, including the pre-removal DescendantRemoving event.
+
+## v1.0.7 (Stable)
 
 - Make the post-index Explorer rebuild bypass the lossy refresh debounce, and serialize queued refresh requests so overlapping updates cannot suppress the final UI refresh.
 - Add newly indexed children to the active search result set so expanded branches remain visible while searching.

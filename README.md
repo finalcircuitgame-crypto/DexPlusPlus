@@ -1,4 +1,4 @@
-# Dex++ v1.0.7
+# Dex++ v1.0.8
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -11,7 +11,13 @@ loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
 
-## v1.0.7 (Unreleased)
+## v1.0.8 (Unreleased)
+
+- Show expand arrows only for instances that actually contain direct children.
+- Avoid allocating child arrays just to determine whether a row is expandable.
+- Update expand-arrow state when children are added, removed, or moved.
+
+## v1.0.7 (Stable)
 
 - Fixed Explorer branches appearing empty or incomplete after expansion by iterating the captured child count instead of using `ipairs` while clearing entries.
 - Ensure the final tree refresh cannot be dropped by overlapping debounced updates, and include lazy-indexed children in active search results.
