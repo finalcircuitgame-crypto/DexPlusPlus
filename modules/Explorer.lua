@@ -73,14 +73,26 @@ local function main()
 		end
 	end
 
-	-- Index only the direct children of a node. Deeper branches are scanned
-	-- when the user expands them, preventing large places from allocating a
-	-- node for every descendant during startup.
+	-- Each expansion indexes only the direct children of that row. Cancelling
+	-- an expansion stops its pending work; already-added rows are retained.
+	local function cancelIndexing(rootNode)
+		if not rootNode or not rootNode.IndexTask then
+			return
+		end
+
+		rootNode.IndexTask = nil
+		rootNode.Indexing = false
+		activeIndexTasks = math.max(0, activeIndexTasks - 1)
+		updateIndexingIndicator()
+	end
+
 	local function indexChildren(rootNode, markAsNil, onProgress)
 		if not rootNode or rootNode.Indexed or rootNode.Indexing then
 			return false
 		end
 
+		local taskToken = {}
+		rootNode.IndexTask = taskToken
 		rootNode.Indexing = true
 		activeIndexTasks += 1
 		updateIndexingIndicator()
@@ -88,17 +100,24 @@ local function main()
 		task.spawn(function()
 			local parentObj = rootNode.Obj
 			local ok, children = pcall(parentObj.GetChildren, parentObj)
+			if rootNode.IndexTask ~= taskToken then
+				return
+			end
 			if not ok or type(children) ~= "table" then
-				rootNode.Indexing = false
-				activeIndexTasks = math.max(0, activeIndexTasks - 1)
-				updateIndexingIndicator()
+				cancelIndexing(rootNode)
 				return
 			end
 
 			local scannedCount = 0
-			for _, obj in ipairs(children) do
+			for index, obj in ipairs(children) do
+				-- A collapse invalidates this task token immediately. Never keep
+				-- indexing a branch after the user closes it.
+				if rootNode.IndexTask ~= taskToken then
+					return
+				end
 				if nodes[parentObj] ~= rootNode then
-					break
+					cancelIndexing(rootNode)
+					return
 				end
 
 				if obj.Parent == parentObj then
@@ -119,19 +138,29 @@ local function main()
 
 					scannedCount += 1
 					totalIndexedInstances += 1
-					if scannedCount % 100 == 0 then
-						updateIndexingIndicator()
-						if onProgress then
-							local progressOk, progressError = pcall(onProgress, scannedCount, false)
-							if not progressOk then
-								warn("[Dex++] Instance indexing progress callback failed: " .. tostring(progressError))
-							end
+				end
+
+				-- Drop processed references from GetChildren's result before
+				-- yielding, reducing the peak memory held by very wide folders.
+				children[index] = nil
+
+				if scannedCount > 0 and scannedCount % 100 == 0 then
+					updateIndexingIndicator()
+					if onProgress then
+						local progressOk, progressError = pcall(onProgress, scannedCount, false)
+						if not progressOk then
+							warn("[Dex++] Instance indexing progress callback failed: " .. tostring(progressError))
 						end
-						task.wait()
 					end
+					task.wait()
 				end
 			end
 
+			if rootNode.IndexTask ~= taskToken then
+				return
+			end
+
+			rootNode.IndexTask = nil
 			rootNode.Indexing = false
 			rootNode.Indexed = true
 			rootNode.HasChildren = #rootNode > 0
@@ -151,6 +180,19 @@ local function main()
 		end)
 
 		return true
+	end
+
+	local function setNodeExpanded(node, shouldExpand)
+		if not node then
+			return
+		end
+
+		expanded[node] = shouldExpand
+		if shouldExpand then
+			indexChildren(node, nilMap[node.Obj])
+		else
+			cancelIndexing(node)
+		end
 	end
 
 	addObject = function(root)
@@ -729,8 +771,7 @@ local function main()
 			local node = tree[index + Explorer.Index]
 			if not node or (node.Indexed and #node == 0) then return end
 
-			expanded[node] = not expanded[node]
-			if expanded[node] then indexChildren(node, nilMap[node.Obj]) end
+			setNodeExpanded(node, not expanded[node])
 			Explorer.Update()
 			Explorer.Refresh()
 		end)
@@ -2457,8 +2498,7 @@ return search]==]
 					if node.Obj:IsA("LuaSourceContainer") then
 						ScriptViewer.ViewScript(node.Obj)
 					elseif (node.HasChildren or not node.Indexed or #node > 0) and expanded[node] ~= 0 then
-						expanded[node] = not expanded[node]
-						if expanded[node] then indexChildren(node, nilMap[node.Obj]) end
+						setNodeExpanded(node, not expanded[node])
 						Explorer.Update()
 					end
 				end
