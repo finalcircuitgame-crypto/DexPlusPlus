@@ -199,7 +199,7 @@ local function main()
 			-- Force a fresh tree build after indexing. PerformUpdate is debounced
 			-- through a shared boolean and can drop this completion refresh when
 			-- another update coroutine consumes that flag first.
-			if Explorer.Update and Explorer.Window then
+			if Explorer.Update and Explorer.Window and Explorer.Window:IsVisible() then
 				Explorer.ForceUpdate()
 			end
 		end)
