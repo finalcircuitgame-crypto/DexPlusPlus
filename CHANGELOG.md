@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.6 (Unreleased)
+
+- Reduced startup memory pressure by indexing Explorer branches only when expanded.
+- Cancel in-progress branch indexing when a folder or model is collapsed; keep completed rows so reopening does not duplicate entries.
+- Show live indexing progress in the Explorer title and search field.
+- Defer Remote Browser's full hierarchy scan until Refresh is requested.
+
 ## v1.0.5
 
 - Added a read-only Remote Browser for cataloguing, filtering, and navigating to client-visible RemoteEvent and RemoteFunction instances. It does not intercept or invoke remote traffic.
