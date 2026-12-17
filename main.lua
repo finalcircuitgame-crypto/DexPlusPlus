@@ -201,7 +201,7 @@ Main = (function()
 	Main.Elevated = false
 	Main.AllowDraggableOnMobile = true
 	Main.MissingEnv = {}
-	Main.Version = "1.0.5"
+	Main.Version = "1.0.6"
 	Main.Mouse = plr:GetMouse()
 	Main.AppControls = {}
 	Main.Apps = Apps
@@ -2323,7 +2323,7 @@ Main = (function()
 			{"Explorer", function()
 				Explorer.Init(function(indexedCount, done)
 					intro.SetProgress(
-						("Preparing Explorer roots: %d top-level objects%s"):format(indexedCount, done and " ready" or "..."),
+						("Indexing workspace roots: %d top-level objects%s"):format(indexedCount, done and " ready" or "..."),
 						0.812
 					)
 				end)
