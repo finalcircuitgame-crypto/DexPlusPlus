@@ -1,4 +1,4 @@
-# Dex++ v1.0.5
+# Dex++ v1.0.7
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -10,6 +10,12 @@ Dex++ is an extended version of Moon's Dex, made to fulfill some Moon's Dex prop
 loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases/latest/download/out.lua"))()
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
+
+## v1.0.7 (Unreleased)
+
+- Fixed Explorer branches appearing empty or incomplete after expansion by iterating the captured child count instead of using `ipairs` while clearing entries.
+- Index Explorer branches only when expanded, cancel indexing when collapsed, and display live indexing progress.
+- Defer the Remote Browser's full hierarchy scan until Refresh is requested.
 
 ## v1.0.5
 
