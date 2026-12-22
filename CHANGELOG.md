@@ -1,6 +1,14 @@
 # Changelog
 
-## v1.0.8 (Unreleased)
+## v1.0.9 (Unreleased)
+
+- Prevent Explorer from allocating a node for every replicated direct child of a collapsed service/branch; mark it for lazy re-indexing when expanded instead.
+- Use direct Parent lookups in DescendantAdded/ancestry handling rather than walking the ancestor chain for each event.
+- Keep expand-arrow state correct when children are removed from branches that were never indexed.
+- Parse ReflectionMetadata XML incrementally with scheduler yields instead of one large non-yielding string.gsub pass.
+- Yield through API/ReflectionMetadata table conversion and release decoded/raw source tables as soon as their compact forms are ready to reduce startup memory pressure.
+
+## v1.0.8 (Stable)
 
 - Show expand arrows only when an instance has actual direct children; unindexed empty instances no longer appear expandable.
 - Detect a direct child without allocating a full GetChildren() array, preserving lazy-indexing memory savings.
