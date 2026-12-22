@@ -85,8 +85,14 @@ local function main()
 			return
 		end
 
+		if parentNode.ChildFlagTask then
+			return
+		end
+
+		parentNode.ChildFlagTask = true
 		local parentObj = parentNode.Obj
 		task.defer(function()
+			parentNode.ChildFlagTask = nil
 			if nodes[parentObj] ~= parentNode then
 				return
 			end
