@@ -199,7 +199,8 @@ local function main()
 					end		
 				end
 
-				s:gsub('<([?!/]?)([-:_%w]+)%s*(/?>?)([^<]*)', function(type, name, closed, txt)
+				local tokenCount = 0
+				for type, name, closed, txt in string.gmatch(s, '<([?!/]?)([-:_%w]+)%s*(/?>?)([^<]*)') do
 					-- open
 					if #type == 0 then
 						local a = {}
@@ -243,7 +244,11 @@ local function main()
 						-- else
 						--	 print('o	' .. #p .. ' // ' .. name .. ' // ' .. attrs .. '$$')
 					end
-				end)
+					tokenCount += 1
+					if tokenCount % 2000 == 0 then
+						task.wait()
+					end
+				end
 
 				return {children=t, entities=entities, tentities=tentities}
 			end
