@@ -1592,6 +1592,7 @@ Main = (function()
 				task.wait()
 			end
 		end
+		api.Classes = nil
 
 		local linkedClassCount = 0
 		for _,class in pairs(classes) do
@@ -1625,7 +1626,8 @@ Main = (function()
 		end
 
 		-- The transformed class/enum tables are now sufficient; release the
-		-- much larger decoded API dump before parsing ReflectionMetadata.
+		-- decoded source tables before parsing ReflectionMetadata.
+		api.Enums = nil
 		api = nil
 
 		local function getMember(class,member)
@@ -2339,6 +2341,12 @@ Main = (function()
 				intro.SetProgress("Fetching API, LOL STILL DOWNlOADING? bad wifi xD",0.475)
 			end
 		)
+		-- Persist the API cache before parsing RMD, then drop the large source
+		-- string so both raw dependency documents are not resident together.
+		if Main.Elevated and env.writefile and not Main.LocalDepsUpToDate() then
+			env.writefile("dex/rbx_api.dat", Main.RawAPI)
+		end
+		Main.RawAPI = nil
 		Lib.FastWait()
 		intro.SetProgress("Fetching RMD",0.5)
 		RMD = Main.FetchRMD()
@@ -2347,10 +2355,8 @@ Main = (function()
 		-- Save external deps locally if needed
 		if Main.Elevated and env.writefile and not Main.LocalDepsUpToDate() then
 			env.writefile("dex/deps_version.dat",Main.ClientVersion.."\n"..Main.RobloxVersion)
-			env.writefile("dex/rbx_api.dat",Main.RawAPI)
 			env.writefile("dex/rbx_rmd.dat",Main.RawRMD)
 		end
-		Main.RawAPI = nil
 		Main.RawRMD = nil
 
 		-- Load other modules
