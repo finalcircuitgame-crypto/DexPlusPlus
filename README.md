@@ -1,4 +1,4 @@
-# Dex++ v1.0.8
+# Dex++ v1.0.9
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -11,7 +11,13 @@ loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
 
-## v1.0.8 (Unreleased)
+## v1.0.9 (Unreleased)
+
+- Reduce launch-time work in large places by keeping newly replicated children of collapsed branches out of the Explorer node map until that branch is expanded.
+- Yield during ReflectionMetadata XML parsing and API/metadata conversion so long preprocessing phases do not monopolize the client scheduler.
+- Release the raw API/XML source references after caching and conversion to reduce retained startup memory.
+
+## v1.0.8 (Stable)
 
 - Show expand arrows only for instances that actually contain direct children.
 - Avoid allocating child arrays just to determine whether a row is expandable.
