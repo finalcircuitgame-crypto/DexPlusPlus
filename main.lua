@@ -1740,6 +1740,10 @@ Main = (function()
 				elseif child.attrs.class == "ReflectionMetadataFunctions" then
 					local members = child.children
 					for _,member in pairs(members) do
+						rmdMemberCount += 1
+						if rmdMemberCount % 400 == 0 then
+							task.wait()
+						end
 						if member.attrs.class == "ReflectionMetadataMember" then
 							local data = {}
 							if member.children[1].tag == "Properties" then
@@ -1793,6 +1797,7 @@ Main = (function()
 						enums[enumName].Items[data.Name] = data
 					end
 				end
+			end
 			rmdEnumCount += 1
 			if rmdEnumCount % 30 == 0 then
 				task.wait()
