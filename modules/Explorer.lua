@@ -37,7 +37,6 @@ local function main()
 	local tree,listEntries,explorerOrders,searchResults,specResults = {},{},{},{},{}
 	local expanded
 	local entryTemplate,treeFrame,toolBar,descendantAddedCon,descendantRemovingCon,itemChangedCon
-	local ffa = game.FindFirstAncestorWhichIsA
 	local getTextSize = service.TextService.GetTextSize
 	local updateDebounce,refreshDebounce = false,false
 	local updateGeneration = 0
@@ -72,6 +71,41 @@ local function main()
 			end
 		end
 		return false
+	end
+
+	-- DescendantRemoving fires before the instance's Parent changes. Check
+	-- after the event returns so empty-parent arrows remain accurate.
+	local function refreshParentChildrenFlag(parentNode)
+		if not parentNode then
+			return
+		end
+
+		if parentNode == nilNode then
+			parentNode.HasChildren = hasLiveNodeChildren(parentNode)
+			return
+		end
+
+		if parentNode.ChildFlagTask then
+			return
+		end
+
+		parentNode.ChildFlagTask = true
+		local parentObj = parentNode.Obj
+		task.defer(function()
+			parentNode.ChildFlagTask = nil
+			if nodes[parentObj] ~= parentNode then
+				return
+			end
+
+			local hadChildren = parentNode.HasChildren
+			parentNode.HasChildren = hasDirectChildren(parentObj)
+			if hadChildren ~= parentNode.HasChildren
+				and Explorer.Window
+				and Explorer.Window:IsVisible()
+				and Explorer.IsNodeVisible(parentNode) then
+				Explorer.ForceUpdate()
+			end
+		end)
 	end
 
 	local function updateIndexingIndicator()
@@ -274,7 +308,10 @@ local function main()
 	addObject = function(root)
 		if nodes[root] then return end
 
-		local rootParObj = ffa(root,"Instance")
+		-- DescendantAdded is raised for every replicated instance. The direct
+		-- Parent lookup is O(1); FindFirstAncestorWhichIsA walked the ancestor
+		-- chain for every event, even when its parent was not indexed.
+		local rootParObj = root.Parent
 		local par = nodes[rootParObj]
 
 		-- Nil Handling
@@ -294,6 +331,26 @@ local function main()
 				connectSignal(root.ChildAdded,addObject),
 				connectSignal(root.AncestryChanged,moveObject),
 			}
+		end
+
+		-- Keep collapsed branches lazy. Large places can replicate thousands of
+		-- direct Workspace children after Dex starts; materializing a Lua node
+		-- for each one creates a needless allocation/event storm. Mark the
+		-- parent expandable and let its next expansion snapshot its children.
+		if par ~= nilNode and expanded[par] ~= true then
+			local hadChildren = par.HasChildren
+			par.HasChildren = true
+			if par.Indexed then
+				par.Indexed = false
+			end
+
+			if not hadChildren
+				and not updateDebounce
+				and not refreshDebounce
+				and Explorer.IsNodeVisible(par) then
+				Explorer.PerformRefresh()
+			end
+			return
 		end
 
 		local newNode = {Obj = root, Parent = par, HasChildren = hasDirectChildren(root)}
@@ -350,7 +407,15 @@ local function main()
 
 	removeObject = function(root)
 		local node = nodes[root]
-		if not node then return end
+		if not node then
+			-- A child added under a collapsed parent is intentionally not given
+			-- a node. Still recheck the visible parent's arrow when it disappears.
+			local parentNode = nodes[root.Parent]
+			if parentNode then
+				refreshParentChildrenFlag(parentNode)
+			end
+			return
+		end
 
 		-- Nil Handling
 		if nilMap[node.Obj] then
@@ -375,29 +440,7 @@ local function main()
 		recur(node)
 		node.Del = true
 		nodes[root] = nil
-		if par then
-			if par == nilNode then
-				par.HasChildren = hasLiveNodeChildren(par)
-			else
-				-- DescendantRemoving fires before Parent changes. Check after the
-				-- hierarchy mutation for both indexed and not-yet-indexed parents.
-				local parentObj = par.Obj
-				task.defer(function()
-					if nodes[parentObj] ~= par then
-						return
-					end
-
-					local hadChildren = par.HasChildren
-					par.HasChildren = hasDirectChildren(parentObj)
-					if hadChildren ~= par.HasChildren
-						and Explorer.Window
-						and Explorer.Window:IsVisible()
-						and Explorer.IsNodeVisible(par) then
-						Explorer.ForceUpdate()
-					end
-				end)
-			end
-		end
+		refreshParentChildrenFlag(par)
 
 		if par and not updateDebounce and Explorer.IsNodeVisible(par) then
 			if expanded[par] then
@@ -413,7 +456,7 @@ local function main()
 		if not node then return end
 
 		local oldPar = node.Parent
-		local newPar = nodes[ffa(obj,"Instance")]
+		local newPar = nodes[obj.Parent]
 		if oldPar == newPar then return end
 
 		-- Nil Handling

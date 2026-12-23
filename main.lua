@@ -201,7 +201,7 @@ Main = (function()
 	Main.Elevated = false
 	Main.AllowDraggableOnMobile = true
 	Main.MissingEnv = {}
-	Main.Version = "1.0.8"
+	Main.Version = "1.0.9"
 	Main.Mouse = plr:GetMouse()
 	Main.AppControls = {}
 	Main.Apps = Apps
@@ -1534,6 +1534,7 @@ Main = (function()
 			table.insert(t,pos,item)
 		end
 
+		local apiClassCount, apiMemberCount = 0, 0
 		for _,class in pairs(api.Classes) do
 			local newClass = {}
 			newClass.Name = class.Name
@@ -1546,6 +1547,10 @@ Main = (function()
 
 			if class.Tags then for c,tag in pairs(class.Tags) do newClass.Tags[tag] = true end end
 			for __,member in pairs(class.Members) do
+				apiMemberCount += 1
+				if apiMemberCount % 500 == 0 then
+					task.wait()
+				end
 				local newMember = {}
 				newMember.Name = member.Name
 				newMember.Class = class.Name
@@ -1582,12 +1587,23 @@ Main = (function()
 			end
 
 			classes[class.Name] = newClass
+			apiClassCount += 1
+			if apiClassCount % 20 == 0 then
+				task.wait()
+			end
 		end
+		api.Classes = nil
 
+		local linkedClassCount = 0
 		for _,class in pairs(classes) do
 			class.Superclass = classes[class.Superclass]
+			linkedClassCount += 1
+			if linkedClassCount % 100 == 0 then
+				task.wait()
+			end
 		end
 
+		local enumCount = 0
 		for _,enum in pairs(api.Enums) do
 			local newEnum = {}
 			newEnum.Name = enum.Name
@@ -1603,7 +1619,16 @@ Main = (function()
 			end
 
 			enums[enum.Name] = newEnum
+			enumCount += 1
+			if enumCount % 50 == 0 then
+				task.wait()
+			end
 		end
+
+		-- The transformed class/enum tables are now sufficient; release the
+		-- decoded source tables before parsing ReflectionMetadata.
+		api.Enums = nil
+		api = nil
 
 		local function getMember(class,member)
 			if not classes[class] or not classes[class][member] then return end
@@ -1673,6 +1698,7 @@ Main = (function()
 		local propertyOrders = {}
 
 		local classes,enums = {},{}
+		local rmdClassCount, rmdMemberCount = 0, 0
 		for _,class in pairs(classList) do
 			local className = ""
 			for _,child in pairs(class.children) do
@@ -1689,6 +1715,10 @@ Main = (function()
 				elseif child.attrs.class == "ReflectionMetadataProperties" then
 					local members = child.children
 					for _,member in pairs(members) do
+						rmdMemberCount += 1
+						if rmdMemberCount % 400 == 0 then
+							task.wait()
+						end
 						if member.attrs.class == "ReflectionMetadataMember" then
 							local data = {}
 							if member.children[1].tag == "Properties" then
@@ -1712,6 +1742,10 @@ Main = (function()
 				elseif child.attrs.class == "ReflectionMetadataFunctions" then
 					local members = child.children
 					for _,member in pairs(members) do
+						rmdMemberCount += 1
+						if rmdMemberCount % 400 == 0 then
+							task.wait()
+						end
 						if member.attrs.class == "ReflectionMetadataMember" then
 							local data = {}
 							if member.children[1].tag == "Properties" then
@@ -1729,8 +1763,13 @@ Main = (function()
 					end
 				end
 			end
+			rmdClassCount += 1
+			if rmdClassCount % 20 == 0 then
+				task.wait()
+			end
 		end
 
+		local rmdEnumCount, rmdEnumItemCount = 0, 0
 		for _,enum in pairs(enumList) do
 			local enumName = ""
 			for _,child in pairs(enum.children) do
@@ -1745,6 +1784,10 @@ Main = (function()
 					enumName = data.Name
 					enums[enumName] = data
 				elseif child.attrs.class == "ReflectionMetadataEnumItem" then
+					rmdEnumItemCount += 1
+					if rmdEnumItemCount % 400 == 0 then
+						task.wait()
+					end
 					local data = {}
 					if child.children[1].tag == "Properties" then
 						local props = child.children[1].children
@@ -1757,7 +1800,18 @@ Main = (function()
 					end
 				end
 			end
+			rmdEnumCount += 1
+			if rmdEnumCount % 30 == 0 then
+				task.wait()
+			end
 		end
+
+		-- Drop the XML DOM and source references after building the compact
+		-- metadata tables. Keeping both representations needlessly multiplies
+		-- peak memory during startup in already memory-heavy places.
+		parsed = nil
+		classList = nil
+		enumList = nil
 
 		return {Classes = classes, Enums = enums, PropertyOrders = propertyOrders}
 	end
@@ -2287,6 +2341,12 @@ Main = (function()
 				intro.SetProgress("Fetching API, LOL STILL DOWNlOADING? bad wifi xD",0.475)
 			end
 		)
+		-- Persist the API cache before parsing RMD, then drop the large source
+		-- string so both raw dependency documents are not resident together.
+		if Main.Elevated and env.writefile and not Main.LocalDepsUpToDate() then
+			env.writefile("dex/rbx_api.dat", Main.RawAPI)
+		end
+		Main.RawAPI = nil
 		Lib.FastWait()
 		intro.SetProgress("Fetching RMD",0.5)
 		RMD = Main.FetchRMD()
@@ -2295,9 +2355,9 @@ Main = (function()
 		-- Save external deps locally if needed
 		if Main.Elevated and env.writefile and not Main.LocalDepsUpToDate() then
 			env.writefile("dex/deps_version.dat",Main.ClientVersion.."\n"..Main.RobloxVersion)
-			env.writefile("dex/rbx_api.dat",Main.RawAPI)
 			env.writefile("dex/rbx_rmd.dat",Main.RawRMD)
 		end
+		Main.RawRMD = nil
 
 		-- Load other modules
 		intro.SetProgress("Loading Modules",0.75)
