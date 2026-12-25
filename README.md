@@ -11,7 +11,7 @@ loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
 
-## v1.0.10 (Unreleased)
+## v1.0.10 (Stable)
 
 - Support executors that expose alternate references to the same Instance by using `compareinstances` for Explorer parent checks and fallback node lookups.
 
