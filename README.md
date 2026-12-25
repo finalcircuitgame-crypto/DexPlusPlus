@@ -1,4 +1,4 @@
-# Dex++ v1.0.9
+# Dex++ v1.0.10
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -11,7 +11,11 @@ loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
 
-## v1.0.9 (Unreleased)
+## v1.0.10 (Unreleased)
+
+- Support executors that expose alternate references to the same Instance by using `compareinstances` for Explorer parent checks and fallback node lookups.
+
+## v1.0.9 (Stable)
 
 - Reduce launch-time work in large places by keeping newly replicated children of collapsed branches out of the Explorer node map until that branch is expanded.
 - Yield during ReflectionMetadata XML parsing and API/metadata conversion so long preprocessing phases do not monopolize the client scheduler.
