@@ -1,6 +1,11 @@
 # Changelog
 
-## v1.0.9 (Unreleased)
+## v1.0.10 (Unreleased)
+
+- Add executor-aware Instance identity checks so alternate references do not cause Explorer indexing to discard normal services and descendants.
+- Keep direct node-map lookups fast, using `compareinstances` only as a fallback when a reference lookup misses.
+
+## v1.0.9 (Stable)
 
 - Prevent Explorer from allocating a node for every replicated direct child of a collapsed service/branch; mark it for lazy re-indexing when expanded instead.
 - Use direct Parent lookups in DescendantAdded/ancestry handling rather than walking the ancestor chain for each event.

@@ -201,7 +201,7 @@ Main = (function()
 	Main.Elevated = false
 	Main.AllowDraggableOnMobile = true
 	Main.MissingEnv = {}
-	Main.Version = "1.0.9"
+	Main.Version = "1.0.10"
 	Main.Mouse = plr:GetMouse()
 	Main.AppControls = {}
 	Main.Apps = Apps
@@ -638,6 +638,7 @@ Main = (function()
 		env.gethui = gethui
 		env.setclipboard = setclipboard
 		env.getnilinstances = getnilinstances or get_nil_instances
+		env.compareinstances = compareinstances
 		env.getloadedmodules = getloadedmodules
 		
 		env.isViableDecompileScript = function(obj)
