@@ -638,6 +638,7 @@ Main = (function()
 		env.gethui = gethui
 		env.setclipboard = setclipboard
 		env.getnilinstances = getnilinstances or get_nil_instances
+		env.compareinstances = compareinstances
 		env.getloadedmodules = getloadedmodules
 		
 		env.isViableDecompileScript = function(obj)
