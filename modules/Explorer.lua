@@ -56,6 +56,35 @@ local function main()
 	local remote_blocklist = {} -- list of remotes beng blocked, k = the remote instance, v = their old function :3
 	nodes = nodes or {}
 
+	-- Some executors can expose multiple references to the same Instance.
+	-- Prefer normal equality, then use their identity comparator when available.
+	local function sameInstance(a,b)
+		if a == b then return true end
+		local compare = env.compareinstances
+		if type(compare) == "function" then
+			local ok, result = pcall(compare,a,b)
+			return ok and result == true
+		end
+		return false
+	end
+
+	-- Keep normal table lookups O(1). Only scan the node map when an executor
+	-- gives us an alternate reference for an already-indexed parent.
+	local function getNodeForInstance(obj)
+		local node = nodes[obj]
+		if node and not node.Del then return node end
+		local compare = env.compareinstances
+		if type(compare) ~= "function" then return nil end
+		for indexedObj,indexedNode in next,nodes do
+			if not indexedNode.Del
+				and nodes[indexedNode.Obj] == indexedNode
+				and sameInstance(indexedObj,obj) then
+				nodes[obj] = indexedNode
+				return indexedNode
+			end
+		end
+	end
+
 	-- Find one direct child without allocating a full GetChildren() array.
 	-- Every Roblox child is an Instance, so this determines whether a row
 	-- actually needs an expand arrow without retaining a child list.
@@ -189,7 +218,7 @@ local function main()
 						return
 					end
 
-					if obj.Parent == parentObj then
+					if sameInstance(obj.Parent,parentObj) then
 						local childNode = nodes[obj]
 						if not childNode then
 							childNode = {Obj = obj, Parent = rootNode, HasChildren = hasDirectChildren(obj)}
@@ -312,7 +341,7 @@ local function main()
 		-- Parent lookup is O(1); FindFirstAncestorWhichIsA walked the ancestor
 		-- chain for every event, even when its parent was not indexed.
 		local rootParObj = root.Parent
-		local par = nodes[rootParObj]
+		local par = getNodeForInstance(rootParObj)
 
 		-- Nil Handling
 		if not par then
@@ -410,7 +439,7 @@ local function main()
 		if not node then
 			-- A child added under a collapsed parent is intentionally not given
 			-- a node. Still recheck the visible parent's arrow when it disappears.
-			local parentNode = nodes[root.Parent]
+			local parentNode = getNodeForInstance(root.Parent)
 			if parentNode then
 				refreshParentChildrenFlag(parentNode)
 			end
@@ -456,7 +485,7 @@ local function main()
 		if not node then return end
 
 		local oldPar = node.Parent
-		local newPar = nodes[obj.Parent]
+		local newPar = getNodeForInstance(obj.Parent)
 		if oldPar == newPar then return end
 
 		-- Nil Handling
@@ -715,7 +744,7 @@ local function main()
 		if Explorer.Dragging then return end
 		for i,v in next, selection.List do
 			local Obj = v.Obj
-			if Obj.Parent == game or Obj:IsA("Player") then
+			if sameInstance(Obj.Parent,game) or Obj:IsA("Player") then
 				return
 			end
 		end
@@ -1161,7 +1190,7 @@ local function main()
 					table.remove(stack)
 				else
 					frame.Index += 1
-					if child.Parent == frame.Obj then
+					if sameInstance(child.Parent,frame.Obj) then
 						local isRemoteOk, isRemote = pcall(function()
 							return child:IsA("RemoteEvent") or child:IsA("RemoteFunction")
 						end)
