@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.0.10 (Unreleased)
+## v1.0.10 (Stable)
 
 - Add executor-aware Instance identity checks so alternate references do not cause Explorer indexing to discard normal services and descendants.
 - Keep direct node-map lookups fast, using `compareinstances` only as a fallback when a reference lookup misses.
