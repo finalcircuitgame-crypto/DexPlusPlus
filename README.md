@@ -16,6 +16,8 @@ For specific versions, go to [releases](https://github.com/finalcircuitgame-cryp
 - Coalesce Explorer tree and row refreshes during replication bursts instead of spawning one delayed task per event.
 - Replace the permanent full-node deletion-cleanup scan with an event-driven dirty-parent queue.
 - Limit Solara alternate-reference fallback lookup to visible/expanded nodes and cache the result, avoiding repeated full-map scans.
+- Defer sibling sorting until the coalesced tree rebuild, avoiding repeated array shifts while objects are streaming or being reparented.
+- Yield branch indexing against a short elapsed-time budget rather than a fixed instance count.
 
 ## v1.0.10 (Stable)
 
