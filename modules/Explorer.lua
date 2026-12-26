@@ -87,7 +87,7 @@ local function main()
 		end
 
 		local cached = identityNodeCache[obj]
-		if cached then
+		if cached ~= nil then
 			if cached ~= false then
 				if not cached.Del and nodes[cached.Obj] == cached then
 					return cached
