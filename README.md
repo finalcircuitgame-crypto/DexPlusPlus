@@ -1,4 +1,4 @@
-# Dex++ v1.0.10
+# Dex++ v1.0.11
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -10,6 +10,12 @@ Dex++ is an extended version of Moon's Dex, made to fulfill some Moon's Dex prop
 loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases/latest/download/out.lua"))()
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
+
+## v1.0.11 (Performance update)
+
+- Coalesce Explorer tree and row refreshes during replication bursts instead of spawning one delayed task per event.
+- Replace the permanent full-node deletion-cleanup scan with an event-driven dirty-parent queue.
+- Limit Solara alternate-reference fallback lookup to visible/expanded nodes and cache the result, avoiding repeated full-map scans.
 
 ## v1.0.10 (Stable)
 
