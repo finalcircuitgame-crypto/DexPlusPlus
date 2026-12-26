@@ -40,6 +40,12 @@ local function main()
 	local getTextSize = service.TextService.GetTextSize
 	local updateDebounce,refreshDebounce = false,false
 	local updateGeneration = 0
+	local treeGeneration = 0
+	local identityNodeCache = setmetatable({}, {__mode = "k"})
+	local identityCacheGeneration = setmetatable({}, {__mode = "k"})
+	local dirtyNodeQueue, dirtyNodeHead = {}, 1
+	local dirtyNodeSet = setmetatable({}, {__mode = "k"})
+	local dirtyCleanerRunning = false
 	local nilNode = {Obj = Instance.new("Folder")}
 	local idCounter = 0
 	local scrollV,scrollH,clipboard
@@ -68,21 +74,68 @@ local function main()
 		return false
 	end
 
-	-- Keep normal table lookups O(1). Only scan the node map when an executor
-	-- gives us an alternate reference for an already-indexed parent.
+	-- Keep normal table lookups O(1). If Solara supplies an alternate reference,
+	-- search only the Explorer's visible tree and explicitly expanded nodes.
+	-- Scanning the entire node map here made every replication event O(total nodes),
+	-- including events underneath collapsed branches.
 	local function getNodeForInstance(obj)
+		if not obj then return nil end
+
 		local node = nodes[obj]
-		if node and not node.Del then return node end
-		local compare = env.compareinstances
-		if type(compare) ~= "function" then return nil end
-		for indexedObj,indexedNode in next,nodes do
-			if not indexedNode.Del
-				and nodes[indexedNode.Obj] == indexedNode
-				and sameInstance(indexedObj,obj) then
-				nodes[obj] = indexedNode
-				return indexedNode
+		if node and not node.Del then
+			return node
+		end
+
+		local cached = identityNodeCache[obj]
+		if cached ~= nil then
+			if cached ~= false then
+				if not cached.Del and nodes[cached.Obj] == cached then
+					return cached
+				end
+				identityNodeCache[obj] = nil
+				identityCacheGeneration[obj] = nil
+			elseif identityCacheGeneration[obj] == treeGeneration then
+				return nil
+			else
+				identityNodeCache[obj] = nil
+				identityCacheGeneration[obj] = nil
 			end
 		end
+
+		if type(env.compareinstances) ~= "function" then
+			return nil
+		end
+
+		-- A collapsed but visible row still needs its HasChildren flag updated.
+		for index = 1, #tree do
+			local candidate = tree[index]
+			if candidate
+				and candidate ~= nilNode
+				and not candidate.Del
+				and nodes[candidate.Obj] == candidate
+				and sameInstance(candidate.Obj, obj) then
+				identityNodeCache[obj] = candidate
+				return candidate
+			end
+		end
+
+		-- Before the first tree build, an expanded node may not be in tree yet.
+		for candidate, isExpanded in next, expanded do
+			if isExpanded == true
+				and candidate
+				and candidate ~= nilNode
+				and not candidate.Del
+				and nodes[candidate.Obj] == candidate
+				and sameInstance(candidate.Obj, obj) then
+				identityNodeCache[obj] = candidate
+				return candidate
+			end
+		end
+
+		-- Negative results are reused until the visible tree changes.
+		identityNodeCache[obj] = false
+		identityCacheGeneration[obj] = treeGeneration
+		return nil
 	end
 
 	-- Find one direct child without allocating a full GetChildren() array.
@@ -199,6 +252,9 @@ local function main()
 				end
 
 				local scannedCount = 0
+				local lastYieldIndex = 0
+				local sliceStartedAt = os.clock()
+				local clock = os.clock
 				-- Use a numeric bound: clearing each processed slot makes ipairs stop
 				-- at the first nil, which previously left most expanded branches empty.
 				local childCount = #children
@@ -269,15 +325,22 @@ local function main()
 					-- yielding, reducing the peak memory held by very wide folders.
 					children[index] = nil
 
-					if scannedCount > 0 and scannedCount % 100 == 0 then
-						updateIndexingIndicator()
-						if onProgress then
-							local progressOk, progressError = pcall(onProgress, scannedCount, false)
-							if not progressOk then
-								warn("[Dex++] Instance indexing progress callback failed: " .. tostring(progressError))
+					-- Check the elapsed slice periodically instead of forcing a
+					-- yield every fixed number of instances. Cheap children can be
+					-- processed in larger batches; expensive children yield sooner.
+					if index - lastYieldIndex >= 16 then
+						lastYieldIndex = index
+						if clock() - sliceStartedAt >= 0.004 then
+							updateIndexingIndicator()
+							if onProgress then
+								local progressOk, progressError = pcall(onProgress, scannedCount, false)
+								if not progressOk then
+									warn("[Dex++] Instance indexing progress callback failed: " .. tostring(progressError))
+								end
 							end
+							task.wait()
+							sliceStartedAt = clock()
 						end
-						task.wait()
 					end
 				end
 
@@ -334,6 +397,72 @@ local function main()
 		end
 	end
 
+	-- Deletion cleanup is event-driven. The previous cleaner repeatedly walked
+	-- every node in the place twice per second, even when no nodes were dirty.
+	local function queueDirtyNode(node)
+		if not node or dirtyNodeSet[node] then
+			return
+		end
+
+		dirtyNodeSet[node] = true
+		dirtyNodeQueue[#dirtyNodeQueue + 1] = node
+
+		if dirtyCleanerRunning then
+			return
+		end
+
+		dirtyCleanerRunning = true
+		task.spawn(function()
+			local changed = false
+			local processedSinceYield = 0
+
+			while dirtyNodeHead <= #dirtyNodeQueue do
+				local dirtyNode = dirtyNodeQueue[dirtyNodeHead]
+				dirtyNodeHead += 1
+				dirtyNodeSet[dirtyNode] = nil
+
+				if dirtyNode and dirtyNode.HasDel then
+					local last = #dirtyNode
+					local writeIndex = 1
+
+					for readIndex = 1, last do
+						local childNode = dirtyNode[readIndex]
+						if childNode and not childNode.Del then
+							if writeIndex ~= readIndex then
+								dirtyNode[writeIndex] = childNode
+							end
+							writeIndex += 1
+						end
+					end
+
+					for index = writeIndex, last do
+						dirtyNode[index] = nil
+					end
+
+					dirtyNode.HasDel = false
+					changed = true
+				end
+
+				processedSinceYield += 1
+				if processedSinceYield >= 64 then
+					processedSinceYield = 0
+					task.wait()
+				end
+			end
+
+			table.clear(dirtyNodeQueue)
+			dirtyNodeHead = 1
+			dirtyCleanerRunning = false
+
+			if changed
+				and not refreshDebounce
+				and Explorer.Window
+				and Explorer.Window:IsVisible() then
+				Explorer.PerformRefresh()
+			end
+		end)
+	end
+
 	addObject = function(root)
 		if nodes[root] then return end
 
@@ -386,38 +515,10 @@ local function main()
 		nodes[root] = newNode
 		par.HasChildren = true
 
-		-- Automatic sorting if expanded
-		if sortingEnabled and expanded[par] and par.Sorted then
-			local left,right = 1,#par
-			local floor = math.floor
-			local sorter = Explorer.NodeSorter
-			local pos = (right == 0 and 1)
-
-			if not pos then
-				while true do
-					if left >= right then
-						if sorter(newNode,par[left]) then
-							pos = left
-						else
-							pos = left+1
-						end
-						break
-					end
-
-					local mid = floor((left+right)/2)
-					if sorter(newNode,par[mid]) then
-						right = mid-1
-					else
-						left = mid+1
-					end
-				end
-			end
-
-			table.insert(par,pos,newNode)
-		else
-			par[#par+1] = newNode
-			par.Sorted = nil
-		end
+		-- Append cheaply during replication bursts. Explorer.Update sorts the
+		-- branch once during the coalesced rebuild, avoiding repeated O(n) shifts.
+		par[#par + 1] = newNode
+		par.Sorted = nil
 
 		-- Descendants are registered as their branches are expanded.
 
@@ -455,6 +556,7 @@ local function main()
 		local par = node.Parent
 		if par then
 			par.HasDel = true
+			queueDirtyNode(par)
 		end
 
 		local function recur(root)
@@ -517,37 +619,10 @@ local function main()
 		node.Id = nil
 		node.Parent = newPar
 
-		if sortingEnabled and expanded[newPar] and newPar.Sorted then
-			local left,right = 1,#newPar
-			local floor = math.floor
-			local sorter = Explorer.NodeSorter
-			local pos = (right == 0 and 1)
-
-			if not pos then
-				while true do
-					if left >= right then
-						if sorter(node,newPar[left]) then
-							pos = left
-						else
-							pos = left+1
-						end
-						break
-					end
-
-					local mid = floor((left+right)/2)
-					if sorter(node,newPar[mid]) then
-						right = mid-1
-					else
-						left = mid+1
-					end
-				end
-			end
-
-			table.insert(newPar,pos,node)
-		else
-			newPar[#newPar+1] = node
-			newPar.Sorted = nil
-		end
+		-- Defer ordering to the coalesced Explorer.Update rebuild instead of
+		-- shifting a large sibling array for every reparent event.
+		newPar[#newPar + 1] = node
+		newPar.Sorted = nil
 
 		if searchFunc and searchResults[node] then
 			local currentNode = node.Parent
@@ -722,6 +797,7 @@ local function main()
 		end
 
 		recur(nodes[game],1)
+		treeGeneration += 1
 
 		-- Nil Instances
 		if env.getnilinstances then
@@ -1024,20 +1100,35 @@ local function main()
 	end
 
 	Explorer.PerformUpdate = function(instant)
+		-- Keep at most one delayed rebuild queued during replication bursts.
+		-- The queued rebuild sees the latest node state when it finally runs.
+		if updateDebounce and not instant then
+			return
+		end
+
+		updateDebounce = true
 		updateGeneration += 1
 		local requestGeneration = updateGeneration
-		updateDebounce = true
-		if instant then
-			Lib.FastWait()
-		else
-			Lib.FastWait(0.1)
-		end
-		-- Only the newest queued update may consume the pending request.
-		if requestGeneration ~= updateGeneration then return end
-		updateDebounce = false
-		if not Explorer.Window:IsVisible() then return end
-		Explorer.Update()
-		Explorer.Refresh()
+
+		task.spawn(function()
+			if instant then
+				Lib.FastWait()
+			else
+				Lib.FastWait(0.1)
+			end
+
+			if requestGeneration ~= updateGeneration then
+				return
+			end
+
+			updateDebounce = false
+			if not Explorer.Window or not Explorer.Window:IsVisible() then
+				return
+			end
+
+			Explorer.Update()
+			Explorer.Refresh()
+		end)
 	end
 
 	Explorer.ForceUpdate = function(norefresh)
@@ -1049,11 +1140,22 @@ local function main()
 	end
 
 	Explorer.PerformRefresh = function()
+		-- Coalesce refresh requests rather than creating one waiting task per event.
+		if refreshDebounce then
+			return
+		end
+
 		refreshDebounce = true
-		Lib.FastWait(0.1)
-		refreshDebounce = false
-		if updateDebounce or not Explorer.Window:IsVisible() then return end
-		Explorer.Refresh()
+		task.spawn(function()
+			Lib.FastWait(0.1)
+			refreshDebounce = false
+
+			if updateDebounce or not Explorer.Window or not Explorer.Window:IsVisible() then
+				return
+			end
+
+			Explorer.Refresh()
+		end)
 	end
 
 	Explorer.IsNodeVisible = function(node)
@@ -2772,46 +2874,8 @@ return search]==]
 	end
 
 	Explorer.InitDelCleaner = function()
-		coroutine.wrap(function()
-			local fw = Lib.FastWait
-			while true do
-				local processed = false
-				local c = 0
-				for _,node in next,nodes do
-					if node.HasDel then
-						local delInd
-						for i = 1,#node do
-							if node[i].Del then
-								delInd = i
-								break
-							end
-						end
-						if delInd then
-							for i = delInd+1,#node do
-								local cn = node[i]
-								if not cn.Del then
-									node[delInd] = cn
-									delInd = delInd+1
-								end
-							end
-							for i = delInd,#node do
-								node[i] = nil
-							end
-						end
-						node.HasDel = false
-						processed = true
-						fw()
-					end
-					c = c + 1
-					if c > 10000 then
-						c = 0
-						fw()
-					end
-				end
-				if processed and not refreshDebounce then Explorer.PerformRefresh() end
-				fw(0.5)
-			end
-		end)()
+		-- Cleanup now runs only when removeObject queues a dirty parent.
+		-- No permanent polling coroutine is needed.
 	end
 
 	Explorer.UpdateSelectionVisuals = function()
