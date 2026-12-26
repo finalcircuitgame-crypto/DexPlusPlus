@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.11 (Performance update)
+
+- Coalesce Explorer tree and row refreshes during replication bursts instead of spawning one delayed task per event.
+- Replace the permanent full-node deletion-cleanup scan with an event-driven dirty-parent queue.
+- Limit Solara alternate-reference fallback lookup to visible/expanded nodes and cache the result, avoiding repeated full-map scans.
+
 ## v1.0.10 (Stable)
 
 - Add executor-aware Instance identity checks so alternate references do not cause Explorer indexing to discard normal services and descendants.
