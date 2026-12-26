@@ -252,6 +252,9 @@ local function main()
 				end
 
 				local scannedCount = 0
+				local lastYieldIndex = 0
+				local sliceStartedAt = os.clock()
+				local clock = os.clock
 				-- Use a numeric bound: clearing each processed slot makes ipairs stop
 				-- at the first nil, which previously left most expanded branches empty.
 				local childCount = #children
@@ -322,15 +325,22 @@ local function main()
 					-- yielding, reducing the peak memory held by very wide folders.
 					children[index] = nil
 
-					if scannedCount > 0 and scannedCount % 100 == 0 then
-						updateIndexingIndicator()
-						if onProgress then
-							local progressOk, progressError = pcall(onProgress, scannedCount, false)
-							if not progressOk then
-								warn("[Dex++] Instance indexing progress callback failed: " .. tostring(progressError))
+					-- Check the elapsed slice periodically instead of forcing a
+					-- yield every fixed number of instances. Cheap children can be
+					-- processed in larger batches; expensive children yield sooner.
+					if index - lastYieldIndex >= 16 then
+						lastYieldIndex = index
+						if clock() - sliceStartedAt >= 0.004 then
+							updateIndexingIndicator()
+							if onProgress then
+								local progressOk, progressError = pcall(onProgress, scannedCount, false)
+								if not progressOk then
+									warn("[Dex++] Instance indexing progress callback failed: " .. tostring(progressError))
+								end
 							end
+							task.wait()
+							sliceStartedAt = clock()
 						end
-						task.wait()
 					end
 				end
 
@@ -505,38 +515,10 @@ local function main()
 		nodes[root] = newNode
 		par.HasChildren = true
 
-		-- Automatic sorting if expanded
-		if sortingEnabled and expanded[par] and par.Sorted then
-			local left,right = 1,#par
-			local floor = math.floor
-			local sorter = Explorer.NodeSorter
-			local pos = (right == 0 and 1)
-
-			if not pos then
-				while true do
-					if left >= right then
-						if sorter(newNode,par[left]) then
-							pos = left
-						else
-							pos = left+1
-						end
-						break
-					end
-
-					local mid = floor((left+right)/2)
-					if sorter(newNode,par[mid]) then
-						right = mid-1
-					else
-						left = mid+1
-					end
-				end
-			end
-
-			table.insert(par,pos,newNode)
-		else
-			par[#par+1] = newNode
-			par.Sorted = nil
-		end
+		-- Append cheaply during replication bursts. Explorer.Update sorts the
+		-- branch once during the coalesced rebuild, avoiding repeated O(n) shifts.
+		par[#par + 1] = newNode
+		par.Sorted = nil
 
 		-- Descendants are registered as their branches are expanded.
 
@@ -637,37 +619,10 @@ local function main()
 		node.Id = nil
 		node.Parent = newPar
 
-		if sortingEnabled and expanded[newPar] and newPar.Sorted then
-			local left,right = 1,#newPar
-			local floor = math.floor
-			local sorter = Explorer.NodeSorter
-			local pos = (right == 0 and 1)
-
-			if not pos then
-				while true do
-					if left >= right then
-						if sorter(node,newPar[left]) then
-							pos = left
-						else
-							pos = left+1
-						end
-						break
-					end
-
-					local mid = floor((left+right)/2)
-					if sorter(node,newPar[mid]) then
-						right = mid-1
-					else
-						left = mid+1
-					end
-				end
-			end
-
-			table.insert(newPar,pos,node)
-		else
-			newPar[#newPar+1] = node
-			newPar.Sorted = nil
-		end
+		-- Defer ordering to the coalesced Explorer.Update rebuild instead of
+		-- shifting a large sibling array for every reparent event.
+		newPar[#newPar + 1] = node
+		newPar.Sorted = nil
 
 		if searchFunc and searchResults[node] then
 			local currentNode = node.Parent
