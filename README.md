@@ -1,6 +1,6 @@
-# Dex++ v1.0.15
+# Dex++ v1.0.16
 
-Latest release: **v1.0.15**
+Latest release: **v1.0.16**
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -13,11 +13,12 @@ loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
 
-## v1.0.15 (Modular distribution)
+## v1.0.16 (Resilient live module delivery)
 
-- Replace the monolithic release script with a lightweight loader that fetches each feature module separately from the matching version tag.
-- Add version-scoped local module caching when filesystem APIs are available; caching remains optional.
-- Keep module source files independently editable and independently downloadable.
+- Fetch feature modules from the live `main` branch instead of pinning downloads to a release tag.
+- Add GitHub Raw and jsDelivr fallback with three retries per provider and cache-busting query parameters.
+- Validate source before compilation and report provider-specific failures.
+- Keep validated local module copies as an offline fallback, rather than preferring potentially stale cache entries.
 
 ## v1.0.14 (Hierarchy Audit)
 
