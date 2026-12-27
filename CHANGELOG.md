@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.12 (Motion and UX refresh)
+
+- Add eased hover, press, and release feedback to shared buttons, with tween cancellation to prevent overlapping transitions.
+- Refresh floating-window open and close motion with a coordinated fade, lift, and size transition.
+- Keep window reopen positions stable after the close animation.
+
 ## v1.0.11 (Performance update)
 
 - Coalesce Explorer tree and row refreshes during replication bursts instead of spawning one delayed task per event.
