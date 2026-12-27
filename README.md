@@ -134,7 +134,7 @@ Here are the features that were added/fixed in Dex++
 3. Run `python build.py` from the repository root. This generates `loader.lua` plus a tiny `out.lua` compatibility shim.
 4. Run `python build.py --check` to verify that the generated loader matches the source files.
 
-The builder verifies that every module listed in `Main.ModuleList` exists, but does not embed module source. The loader downloads each module from the matching version tag. `loader.lua` and the compatibility shim are generated and intentionally ignored by Git; edit the source files instead.
+The builder verifies that every module listed in `Main.ModuleList` exists, but does not embed module source. The loader downloads each module from the live `main` branch through GitHub Raw, with a jsDelivr CDN fallback. `loader.lua` and the compatibility shim are generated and intentionally ignored by Git; edit the source files instead.
 
 ### Release automation
 
