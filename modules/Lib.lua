@@ -297,7 +297,8 @@ local function main()
 		local mode = data and data.Mode or 1
 		local control = {}
 		local activeTween
-		local tweenInfo = TweenInfo.new(0.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+		local hoverTweenInfo = TweenInfo.new(0.2,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+		local pressTweenInfo = TweenInfo.new(0.12,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
 
 		if mode == 2 then
 			local lerpTo = data.LerpTo or Color3.new(0,0,0)
@@ -309,7 +310,13 @@ local function main()
 		end
 
 		local function animate()
-			if activeTween then activeTween:Cancel() end
+			if disabled then return end
+			if activeTween then
+				activeTween:Cancel()
+				activeTween = nil
+			end
+
+			local tweenInfo = holding and pressTweenInfo or hoverTweenInfo
 			if mode == 1 then
 				activeTween = service.TweenService:Create(button,tweenInfo,{
 					BackgroundTransparency = (holding and 0 or (hovered and 0.4 or 1))
@@ -325,12 +332,23 @@ local function main()
 			activeTween:Play()
 		end
 
+		-- Dedicated hover signals avoid relying on mouse-movement input events,
+		-- which can be inconsistent when the pointer enters an already-rendered GUI.
+		button.MouseEnter:Connect(function()
+			if disabled then return end
+			hovered = true
+			if not holding then animate() end
+		end)
+
+		button.MouseLeave:Connect(function()
+			if disabled then return end
+			hovered = false
+			if not holding then animate() end
+		end)
+
 		button.InputBegan:Connect(function(input)
 			if disabled then return end
-			if input.UserInputType == Enum.UserInputType.MouseMovement then
-				hovered = true
-				if not holding then animate() end
-			elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 				holding = true
 				animate()
 			end
@@ -338,12 +356,11 @@ local function main()
 
 		button.InputEnded:Connect(function(input)
 			if disabled then return end
-			if input.UserInputType == Enum.UserInputType.MouseMovement then
-				hovered = false
-				if not holding then animate() end
-			elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 				holding = false
-				hovered = Lib.CheckMouseInGui(button)
+				if input.UserInputType == Enum.UserInputType.MouseButton1 then
+					hovered = Lib.CheckMouseInGui(button)
+				end
 				animate()
 			end
 		end)
@@ -352,7 +369,7 @@ local function main()
 			disabled = true
 			holding = false
 			hovered = false
-			if activeTween then activeTween:Cancel() end
+			if activeTween then activeTween:Cancel() activeTween = nil end
 			if mode == 1 then
 				button.BackgroundTransparency = 1
 			else
@@ -3155,7 +3172,7 @@ local function main()
 
 			if not self.Aligned then
 				self:StopTweens()
-				local ti = TweenInfo.new(0.19,Enum.EasingStyle.Quint,Enum.EasingDirection.In)
+				local ti = TweenInfo.new(0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.InOut)
 				local closeTime = tick()
 				self.LastClose = closeTime
 				self.OpenPosition = self.GuiElems.Main.Position
@@ -3171,7 +3188,7 @@ local function main()
 				self:DoTween(self.GuiElems.Close.ImageLabel,ti,{ImageTransparency = 1})
 				self:DoTween(self.GuiElems.TopBar,ti,{BackgroundTransparency = 1})
 				self:DoTween(self.GuiElems.Outlines,ti,{ImageTransparency = 1})
-				Lib.FastWait(0.2)
+				Lib.FastWait(0.24)
 				if closeTime ~= self.LastClose then return end
 			end
 
@@ -3316,7 +3333,7 @@ local function main()
 					window.GuiElems.Close.ImageLabel.ImageTransparency = 1
 					window.GuiElems.TopBar.BackgroundTransparency = 1
 					window.GuiElems.Outlines.ImageTransparency = 1
-					local ti = TweenInfo.new(0.28,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+					local ti = TweenInfo.new(0.34,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 					window:DoTween(mainFrame,ti,{
 						Size = UDim2.new(0,window.SizeX,0,size or window.SizeY),
 						Position = targetPosition

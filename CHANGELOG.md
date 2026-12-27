@@ -1,3 +1,9 @@
+## v1.0.18 (Fluid interaction animations)
+
+- Replace mouse-movement hover detection with dedicated MouseEnter/MouseLeave signals for more consistent hover feedback.
+- Use a smoother Quint easing curve and a longer hover transition, with a quicker press response.
+- Refine window open/close timing for less abrupt transitions.
+
 ## v1.0.17 (Explorer developer actions)
 
 - Publish Dex++ v1.0.17 [publish-release:v1.0.17]
