@@ -2480,11 +2480,13 @@ local function main()
 		local isA = game.IsA
 
 		local theme = {
-			MainColor1 = Color3.fromRGB(52,52,52),
-			MainColor2 = Color3.fromRGB(45,45,45),
-			Button = Color3.fromRGB(60,60,60)
+			MainColor1 = Color3.fromRGB(23,27,38),
+			MainColor2 = Color3.fromRGB(17,21,31),
+			Button = Color3.fromRGB(35,42,57),
+			Accent = Color3.fromRGB(94,156,255),
+			Border = Color3.fromRGB(55,67,89),
+			Text = Color3.fromRGB(235,241,250)
 		}
-
 		local function stopTweens()
 			for i = 1,#tweens do
 				tweens[i]:Cancel()
@@ -2638,6 +2640,66 @@ local function main()
 			})
 
 			local guiMain = gui.Main
+			guiMain.BackgroundColor3 = theme.MainColor1
+			guiMain.BackgroundTransparency = 0
+			guiMain.BorderSizePixel = 0
+			local mainCorner = guiMain:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
+			mainCorner.CornerRadius = UDim.new(0,10)
+			mainCorner.Parent = guiMain
+			local mainStroke = guiMain:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke")
+			mainStroke.Color = theme.Border
+			mainStroke.Thickness = 1
+			mainStroke.Transparency = 0.12
+			mainStroke.Parent = guiMain
+			local contentFrame = guiMain.Content
+			contentFrame.BackgroundColor3 = theme.MainColor2
+			contentFrame.BorderSizePixel = 0
+			local contentCorner = contentFrame:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
+			contentCorner.CornerRadius = UDim.new(0,8)
+			contentCorner.Parent = contentFrame
+			local topBarFrame = guiMain.TopBar
+			topBarFrame.BackgroundColor3 = Color3.fromRGB(29,35,49)
+			topBarFrame.BorderSizePixel = 0
+			local titleLabel = topBarFrame.Title
+			titleLabel.Font = Enum.Font.GothamSemibold
+			titleLabel.TextColor3 = theme.Text
+			titleLabel.TextSize = 13
+			local lineFrame = contentFrame.Line
+			lineFrame.BackgroundColor3 = theme.Accent
+			lineFrame.BackgroundTransparency = 0.12
+			lineFrame.Size = UDim2.new(1,0,0,1)
+			local accentBar = guiMain:FindFirstChild("DexAccentBar")
+			if not accentBar then
+				accentBar = Instance.new("Frame")
+				accentBar.Name = "DexAccentBar"
+				accentBar.BorderSizePixel = 0
+				accentBar.Position = UDim2.new(0,0,0,0)
+				accentBar.Size = UDim2.new(1,0,0,2)
+				accentBar.ZIndex = 5
+				accentBar.Parent = guiMain
+				local gradient = Instance.new("UIGradient")
+				gradient.Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0,Color3.fromRGB(89,213,255)),
+					ColorSequenceKeypoint.new(0.52,Color3.fromRGB(105,142,255)),
+					ColorSequenceKeypoint.new(1,Color3.fromRGB(174,117,255))
+				})
+				gradient.Parent = accentBar
+			end
+			for _,control in ipairs({topBarFrame.Close,topBarFrame.Minimize}) do
+				control.BackgroundTransparency = 0
+				control.BorderSizePixel = 0
+				control.BackgroundColor3 = Color3.fromRGB(47,56,74)
+				local corner = control:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
+				corner.CornerRadius = UDim.new(1,0)
+				corner.Parent = control
+			end
+			topBarFrame.Close.BackgroundColor3 = Color3.fromRGB(192,74,91)
+			topBarFrame.Close.MouseEnter:Connect(function()
+				service.TweenService:Create(topBarFrame.Close,TweenInfo.new(0.18,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{BackgroundColor3 = Color3.fromRGB(224,83,101)}):Play()
+			end)
+			topBarFrame.Close.MouseLeave:Connect(function()
+				service.TweenService:Create(topBarFrame.Close,TweenInfo.new(0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{BackgroundColor3 = Color3.fromRGB(192,74,91)}):Play()
+			end)
 			local windowScale = guiMain:FindFirstChild("DexSpringScale")
 			if not windowScale then
 				windowScale = Instance.new("UIScale")
