@@ -1,4 +1,4 @@
-# Dex++ v1.0.12
+# Dex++ v1.0.13
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -10,6 +10,14 @@ Dex++ is an extended version of Moon's Dex, made to fulfill some Moon's Dex prop
 loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases/latest/download/out.lua"))()
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
+
+## v1.0.13 (Developer Quick Actions)
+
+- Add **Copy WaitForChild Path** to generate replication-friendly instance references, including multi-selection.
+- Add **Copy IsA Guard** to generate a class-checked Luau snippet for the selected instance.
+- Add **Copy GetChildren Loop** to generate a direct-child iteration snippet.
+- Add **Copy GetDescendants Loop** to generate a recursive descendant iteration snippet.
+- Add **Copy Instance Inspector** to print an instance's name, class, full path, and attributes.
 
 ## v1.0.12 (Motion and UX refresh)
 
