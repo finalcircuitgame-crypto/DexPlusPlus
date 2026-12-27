@@ -1,6 +1,6 @@
-# Dex++ v1.0.18
+# Dex++ v1.0.19
 
-Latest release: **v1.0.18**
+Latest release: **v1.0.19**
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -12,6 +12,12 @@ Dex++ is a modular extended version of Moon's Dex, made to fulfill some Moon's D
 loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases/latest/download/loader.lua"))()
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
+
+## v1.0.19 (Spring motion system)
+
+- Add tactile button compression and spring-backed hover/release scale motion.
+- Give floating windows a lifted, expanding open animation with a gentle overshoot and synchronized fade.
+- Smooth window close, minimize, and side-panel reflow with longer, more natural easing.
 
 ## v1.0.18 (Fluid interaction animations)
 
@@ -132,7 +138,7 @@ The builder verifies that every module listed in `Main.ModuleList` exists, but d
 
 ### Release automation
 
-GitHub Actions builds and verifies `loader.lua` on pushes and pull requests. When a GitHub Release is published, the workflow attaches the lightweight loader to that release. Feature modules remain separate files in the same version tag and are fetched on demand at startup. The release also includes a tiny `out.lua` shim at the old download path, preserving existing install snippets without restoring the monolithic bundle.
+GitHub Actions builds and verifies `loader.lua` on pushes and pull requests. When a GitHub Release is published, the workflow attaches the lightweight loader to that release. Feature modules remain separate files and are fetched on demand from the live `main` branch at startup, with a CDN fallback. The release also includes a tiny `out.lua` shim at the old download path, preserving existing install snippets without restoring the monolithic bundle.
 
 ## About Dex Roadmap
 The concept of the Dex roadmap is amazing, however neither me nor Moon have the ability to fulfil the full roadmap. I did have added few stuffs in my fork but mostly of them are beyond my limit and i did this project for fun.
