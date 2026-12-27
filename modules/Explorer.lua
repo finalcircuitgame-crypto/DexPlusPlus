@@ -1447,6 +1447,17 @@ local function main()
 
 		if expanded == Explorer.SearchExpanded then context:AddRegistered("CLEAR_SEARCH_AND_JUMP_TO") end
 		if env.setclipboard then context:AddRegistered("COPY_PATH") end
+
+		-- Expose the developer copy helpers in the actual Explorer context menu.
+		if env.setclipboard and #sList == 1 then
+			context:AddDivider()
+			context:AddRegistered("COPY_WAITFORCHILD_PATH")
+			context:AddRegistered("COPY_ISA_GUARD")
+			context:AddRegistered("COPY_CHILD_LOOP")
+			context:AddRegistered("COPY_DESCENDANT_LOOP")
+			context:AddRegistered("COPY_INSTANCE_INSPECTOR")
+			context:AddRegistered("COPY_HIERARCHY_AUDIT")
+		end
 		context:AddRegistered("INSERT_OBJECT")
 		context:AddRegistered("SAVE_INST")
 		-- context:AddRegistered("CALL_FUNCTION")
