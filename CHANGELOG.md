@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.15 (Modular distribution)
+
+- Replace the monolithic release script with a lightweight loader that downloads each feature module separately from the matching version tag.
+- Add version-scoped optional module caching; startup still works when filesystem APIs are unavailable.
+- Validate downloaded and cached module controllers before initialization.
+- Update the build pipeline and release asset from `out.lua` to `loader.lua`.
+
 ## v1.0.13 (Developer Quick Actions)
 
 - Add Copy WaitForChild Path for replication-friendly instance references, with multi-selection support.
