@@ -292,9 +292,12 @@ local function main()
 
 	Lib.ButtonAnim = function(button,data)
 		local holding = false
+		local hovered = false
 		local disabled = false
 		local mode = data and data.Mode or 1
 		local control = {}
+		local activeTween
+		local tweenInfo = TweenInfo.new(0.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
 
 		if mode == 2 then
 			local lerpTo = data.LerpTo or Color3.new(0,0,0)
@@ -305,63 +308,62 @@ local function main()
 			control.OutlineColor = data.OutlineColor
 		end
 
+		local function animate()
+			if activeTween then activeTween:Cancel() end
+			if mode == 1 then
+				activeTween = service.TweenService:Create(button,tweenInfo,{
+					BackgroundTransparency = (holding and 0 or (hovered and 0.4 or 1))
+				})
+			else
+				local targetColor = holding and control.PressColor or (hovered and control.HoverColor or control.StartColor)
+				local goals = {BackgroundColor3 = targetColor}
+				if control.OutlineColor then
+					goals.BorderColor3 = holding and control.PressColor or control.OutlineColor
+				end
+				activeTween = service.TweenService:Create(button,tweenInfo,goals)
+			end
+			activeTween:Play()
+		end
+
 		button.InputBegan:Connect(function(input)
 			if disabled then return end
-
-			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-				if not holding then
-					if mode == 1 then
-						button.BackgroundTransparency = 0.4
-					elseif mode == 2 then
-						button.BackgroundColor3 = control.HoverColor
-					end
-				end
+			if input.UserInputType == Enum.UserInputType.MouseMovement then
+				hovered = true
+				if not holding then animate() end
 			elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 				holding = true
-				if mode == 1 then
-					button.BackgroundTransparency = 0
-				elseif mode == 2 then
-					button.BackgroundColor3 = control.PressColor
-					if control.OutlineColor then button.BorderColor3 = control.PressColor end
-				end
+				animate()
 			end
 		end)
 
 		button.InputEnded:Connect(function(input)
 			if disabled then return end
-
-			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-				if not holding then
-					if mode == 1 then
-						button.BackgroundTransparency = 1
-					elseif mode == 2 then
-						button.BackgroundColor3 = control.StartColor
-					end
-				end
+			if input.UserInputType == Enum.UserInputType.MouseMovement then
+				hovered = false
+				if not holding then animate() end
 			elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 				holding = false
-				if mode == 1 then
-					button.BackgroundTransparency = Lib.CheckMouseInGui(button) and 0.4 or 1
-				elseif mode == 2 then
-					button.BackgroundColor3 = Lib.CheckMouseInGui(button) and control.HoverColor or control.StartColor
-					if control.OutlineColor then button.BorderColor3 = control.OutlineColor end
-				end
+				hovered = Lib.CheckMouseInGui(button)
+				animate()
 			end
 		end)
 
 		control.Disable = function()
 			disabled = true
 			holding = false
-
+			hovered = false
+			if activeTween then activeTween:Cancel() end
 			if mode == 1 then
 				button.BackgroundTransparency = 1
-			elseif mode == 2 then
+			else
 				button.BackgroundColor3 = control.StartColor
+				if control.OutlineColor then button.BorderColor3 = control.OutlineColor end
 			end
 		end
 
 		control.Enable = function()
 			disabled = false
+			animate()
 		end
 
 		return control
@@ -3137,6 +3139,7 @@ local function main()
 		end
 
 		funcs.Close = function(self)
+			if self.Closed then return end
 			self.Closed = true
 			self:SetResizableInternal(false)
 
@@ -3152,18 +3155,20 @@ local function main()
 
 			if not self.Aligned then
 				self:StopTweens()
-				local ti = TweenInfo.new(0.2,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
-
+				local ti = TweenInfo.new(0.19,Enum.EasingStyle.Quint,Enum.EasingDirection.In)
 				local closeTime = tick()
 				self.LastClose = closeTime
+				self.OpenPosition = self.GuiElems.Main.Position
+				local position = self.GuiElems.Main.Position
+				local closedPosition = position + UDim2.new(0,0,0,7)
 
-				self:DoTween(self.GuiElems.Main,ti,{Size = UDim2.new(0,self.SizeX,0,20)})
+				self:DoTween(self.GuiElems.Main,ti,{
+					Size = UDim2.new(0,self.SizeX,0,18),
+					Position = closedPosition
+				})
 				self:DoTween(self.GuiElems.Title,ti,{TextTransparency = 1})
 				self:DoTween(self.GuiElems.Minimize.ImageLabel,ti,{ImageTransparency = 1})
 				self:DoTween(self.GuiElems.Close.ImageLabel,ti,{ImageTransparency = 1})
-				Lib.FastWait(0.2)
-				if closeTime ~= self.LastClose then return end
-
 				self:DoTween(self.GuiElems.TopBar,ti,{BackgroundTransparency = 1})
 				self:DoTween(self.GuiElems.Outlines,ti,{ImageTransparency = 1})
 				Lib.FastWait(0.2)
@@ -3300,13 +3305,30 @@ local function main()
 				else
 					if table.find(visibleWindows,window) then return end
 
-					-- TODO: make better
-					window.GuiElems.Main.Size = UDim2.new(0,window.SizeX,0,20)
-					local ti = TweenInfo.new(0.2,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+					-- Restore with a short, eased lift-and-expand transition.
+					local mainFrame = window.GuiElems.Main
+					local targetPosition = window.OpenPosition or mainFrame.Position
 					window:StopTweens()
-					window:DoTween(window.GuiElems.Main,ti,{Size = UDim2.new(0,window.SizeX,0,window.SizeY)})
+					mainFrame.Position = targetPosition + UDim2.new(0,0,0,8)
+					mainFrame.Size = UDim2.new(0,window.SizeX,0,18)
+					window.GuiElems.Title.TextTransparency = 1
+					window.GuiElems.Minimize.ImageLabel.ImageTransparency = 1
+					window.GuiElems.Close.ImageLabel.ImageTransparency = 1
+					window.GuiElems.TopBar.BackgroundTransparency = 1
+					window.GuiElems.Outlines.ImageTransparency = 1
+					local ti = TweenInfo.new(0.28,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+					window:DoTween(mainFrame,ti,{
+						Size = UDim2.new(0,window.SizeX,0,size or window.SizeY),
+						Position = targetPosition
+					})
+					window:DoTween(window.GuiElems.Title,ti,{TextTransparency = 0})
+					window:DoTween(window.GuiElems.Minimize.ImageLabel,ti,{ImageTransparency = 0})
+					window:DoTween(window.GuiElems.Close.ImageLabel,ti,{ImageTransparency = 0})
+					window:DoTween(window.GuiElems.TopBar,ti,{BackgroundTransparency = 0})
+					window:DoTween(window.GuiElems.Outlines,ti,{ImageTransparency = 0})
 
 					window.SizeY = size or window.SizeY
+					window.OpenPosition = targetPosition
 					table.insert(visibleWindows,1,window)
 					updateWindows()
 				end
