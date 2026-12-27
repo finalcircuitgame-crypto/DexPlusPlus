@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the lightweight Dex++ loader; feature modules remain separate files."""
+"""Build the lightweight Dex++ loader; modules are fetched from the live main branch."""
 
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ def build_loader() -> tuple[str, list[str]]:
             raise SystemExit(f"Module is empty: {name}.lua")
 
     # Deliberately do not embed modules here. The runtime fetches each module
-    # from the matching vX.Y.Z tag, keeping the loader small and releases atomic.
+    # from main with GitHub Raw/jsDelivr fallback, keeping the loader small.
     loader = header.rstrip() + "\n\n" + main_source.lstrip()
 
     if len(loader) < 50_000:
