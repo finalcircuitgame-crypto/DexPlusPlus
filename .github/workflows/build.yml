@@ -9,6 +9,7 @@ on:
       - "main.lua"
       - "modules/**"
       - "README.md"
+      - "VERSION"
       - "CHANGELOG.md"
       - ".github/workflows/build.yml"
   pull_request:
@@ -18,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Existing release tag to attach the freshly built out.lua to (leave blank to build only)."
+        description: "Existing release tag to attach the freshly built loader.lua to (leave blank to build only)."
         required: false
         type: string
 
@@ -39,17 +40,17 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Build out.lua
+      - name: Build loader.lua
         run: python build.py
 
-      - name: Verify generated bundle
+      - name: Verify generated loader
         run: python build.py --check
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dexplusplus-out-${{ github.sha }}
-          path: out.lua
+          name: dexplusplus-loader-${{ github.sha }}
+          path: loader.lua
           if-no-files-found: error
 
       - name: Resolve target release tag
@@ -77,12 +78,12 @@ jobs:
             echo "No release tag requested; keeping the build as an Actions artifact only."
           fi
 
-      - name: Attach out.lua to release
+      - name: Attach loader.lua to release
         if: steps.release_tag.outputs.tag != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release_tag.outputs.tag }}
-          files: out.lua
+          files: loader.lua
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
