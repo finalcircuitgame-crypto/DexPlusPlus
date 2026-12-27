@@ -297,14 +297,22 @@ local function main()
 			outputName = outputName:gsub("{TIMESTAMP}", os.date("%d-%m-%Y_%H-%M-%S"))
 
 			local options = table.clone(SaveInstanceArgs)
-			local success, result = pcall(env.saveinstance, game, outputName, options)
+			local success, result = xpcall(function()
+				return env.saveinstance(game, outputName, options)
+			end, function(err)
+				if debug and type(debug.traceback) == "function" then
+					return debug.traceback(tostring(err), 2)
+				end
+				return tostring(err)
+			end)
+
 			if success then
 				window:SetTitle("Save Instance - Saved")
-				LabelButton.Gui.Text = "Saved"
+				LabelButton.Gui.Text = "Save started / returned"
 			else
 				window:SetTitle("Save Instance - Error")
 				LabelButton.Gui.Text = "Save failed (see console)"
-				warn("Failed to save the game: " .. tostring(result))
+				warn("Failed to save the game:\n" .. tostring(result))
 			end
 
 			task.delay(4, function()
