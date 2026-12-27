@@ -1,6 +1,6 @@
-# Dex++ v1.0.14
+# Dex++ v1.0.15
 
-Latest release: **v1.0.14**
+Latest release: **v1.0.15**
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -9,9 +9,15 @@ Dex++ is an extended version of Moon's Dex, made to fulfill some Moon's Dex prop
 
 ## Latest Version Script
 ```lua
-loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases/latest/download/out.lua"))()
+loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases/latest/download/loader.lua"))()
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
+
+## v1.0.15 (Modular distribution)
+
+- Replace the monolithic release script with a lightweight loader that fetches each feature module separately from the matching version tag.
+- Add version-scoped local module caching when filesystem APIs are available; caching remains optional.
+- Keep module source files independently editable and independently downloadable.
 
 ## v1.0.14 (Hierarchy Audit)\n\n- Add **Copy Hierarchy Audit** to generate a bounded, ready-to-run audit script for a selected instance and its descendants. It prints the hierarchy, class totals, duplicate sibling names, BasePart configuration counts, and disabled-script counts. The scan is capped at 2,000 instances to keep output and runtime manageable.\n\n## v1.0.13 (Developer Quick Actions)
 
@@ -115,14 +121,14 @@ Here are the features that were added/fixed in Dex++
 
 1. Download this repository.
 2. Ensure you have Python 3.9 or newer.
-3. Run `python build.py` from the repository root. This generates `out.lua`.
-4. Run `python build.py --check` to verify that the generated bundle matches the source files.
+3. Run `python build.py` from the repository root. This generates `loader.lua`.
+4. Run `python build.py --check` to verify that the generated loader matches the source files.
 
-The builder sorts module files for reproducible output and verifies that every module listed in `Main.ModuleList` is embedded. `out.lua` is generated and intentionally ignored by Git; edit the source files instead.
+The builder verifies that every module listed in `Main.ModuleList` exists, but does not embed module source. The loader downloads each module from the matching version tag. `loader.lua` is generated and intentionally ignored by Git; edit the source files instead.
 
 ### Release automation
 
-GitHub Actions builds and verifies `out.lua` on pushes and pull requests. When a GitHub Release is published, the workflow builds `out.lua` and attaches it to that release automatically. The latest-version loader link above therefore receives the generated bundle after the release workflow completes.
+GitHub Actions builds and verifies `loader.lua` on pushes and pull requests. When a GitHub Release is published, the workflow attaches the lightweight loader to that release. Feature modules remain separate files in the same version tag and are fetched on demand at startup.
 
 ## About Dex Roadmap
 The concept of the Dex roadmap is amazing, however neither me nor Moon have the ability to fulfil the full roadmap. I did have added few stuffs in my fork but mostly of them are beyond my limit and i did this project for fun.
