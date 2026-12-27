@@ -13,6 +13,7 @@ HEADER_PATH = ROOT / "header.lua"
 MAIN_PATH = ROOT / "main.lua"
 MODULES_DIR = ROOT / "modules"
 OUTPUT_PATH = ROOT / "loader.lua"
+COMPATIBILITY_PATH = ROOT / "out.lua"
 
 MODULE_LIST_PATTERN = re.compile(
     r"Main\.ModuleList\s*=\s*\{(.*?)\}",
@@ -76,6 +77,20 @@ def build_loader() -> tuple[str, list[str]]:
     return loader, required_modules
 
 
+def build_compatibility_shim() -> str:
+    # Preserve the old releases/latest/download/out.lua install URL without
+    # shipping another monolithic bundle.
+    return """-- Dex++ compatibility entrypoint (modular loader)
+local loaderUrl = "https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases/latest/download/loader.lua"
+local source = game:HttpGet(loaderUrl, true)
+local chunk, compileError = loadstring(source)
+if type(chunk) ~= "function" then
+    error("Dex++ loader could not be compiled: " .. tostring(compileError), 2)
+end
+return chunk()
+"""
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build the modular Dex++ loader.")
     parser.add_argument(
@@ -86,6 +101,7 @@ def main() -> int:
     args = parser.parse_args()
 
     loader, required_modules = build_loader()
+    compatibility_shim = build_compatibility_shim()
 
     if args.check:
         if not OUTPUT_PATH.is_file():
@@ -95,9 +111,16 @@ def main() -> int:
         if existing != loader:
             print("loader.lua is stale. Run: python build.py", file=sys.stderr)
             return 1
+        if not COMPATIBILITY_PATH.is_file():
+            print("out.lua compatibility shim is missing. Run: python build.py", file=sys.stderr)
+            return 1
+        existing_shim = COMPATIBILITY_PATH.read_text(encoding="utf-8")
+        if existing_shim != compatibility_shim:
+            print("out.lua compatibility shim is stale. Run: python build.py", file=sys.stderr)
+            return 1
         print(
             f"loader.lua is up to date ({len(loader):,} characters; "
-            f"{len(required_modules)} external modules)."
+            f"{len(required_modules)} external modules); out.lua compatibility shim verified."
         )
         return 0
 
@@ -108,9 +131,16 @@ def main() -> int:
     if written != loader:
         raise SystemExit("Generated loader read-back verification failed.")
 
+    with COMPATIBILITY_PATH.open("w", encoding="utf-8", newline="\n") as output:
+        output.write(compatibility_shim)
+    written_shim = COMPATIBILITY_PATH.read_text(encoding="utf-8")
+    if written_shim != compatibility_shim:
+        raise SystemExit("Compatibility shim read-back verification failed.")
+
     print(
         f"Built loader.lua ({len(loader):,} characters; "
-        f"{len(required_modules)} external modules)."
+        f"{len(required_modules)} external modules) and out.lua compatibility shim "
+        f"({len(compatibility_shim):,} characters)."
     )
     return 0
 
