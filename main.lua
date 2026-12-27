@@ -201,7 +201,7 @@ Main = (function()
 	Main.Elevated = false
 	Main.AllowDraggableOnMobile = true
 	Main.MissingEnv = {}
-	Main.Version = "1.0.19"
+	Main.Version = "1.0.20"
 	Main.Mouse = plr:GetMouse()
 	Main.AppControls = {}
 	Main.Apps = Apps
@@ -2135,14 +2135,16 @@ Main = (function()
 
 		updateState()
 
-		local ySize = service.TextService:GetTextSize(data.Name,14,Enum.Font.SourceSans,Vector2.new(62,999999)).Y
-		app.Main.Size = UDim2.new(1,0,0,math.clamp(46+ySize,60,74))
+		local ySize = service.TextService:GetTextSize(data.Name,11,Enum.Font.GothamMedium,Vector2.new(70,999999)).Y
+		app.Main.Size = UDim2.new(1,0,0,72)
+		app.Main.AppName.Font = Enum.Font.GothamMedium
+		app.Main.AppName.TextSize = 11
 		app.Main.AppName.Text = data.Name
 
 		app.Main.InputBegan:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
 				app.Main.BackgroundTransparency = 0
-				app.Main.BackgroundColor3 = Settings.Theme.ButtonHover
+				app.Main.BackgroundColor3 = Color3.fromRGB(43,55,77)
 			end
 		end)
 		
@@ -2150,7 +2152,7 @@ Main = (function()
 		app.Main.InputEnded:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
 				app.Main.BackgroundTransparency = data.Open and 0 or 1
-				app.Main.BackgroundColor3 = Settings.Theme.Button
+				app.Main.BackgroundColor3 = Color3.fromRGB(31,39,55)
 			end
 		end)
 
@@ -2179,7 +2181,7 @@ Main = (function()
 
 		Main.MainGui.OpenButton.Text = val and "Close" or "Dex++"
 		if val then Main.MainGui.OpenButton.MainFrame.Visible = true end
-		Main.MainGui.OpenButton.MainFrame:TweenSize(val and UDim2.new(0,224,0,200) or UDim2.new(0,0,0,0),Enum.EasingDirection.Out,Enum.EasingStyle.Quad,0.2,true)
+		Main.MainGui.OpenButton.MainFrame:TweenSize(val and UDim2.new(0,252,0,260) or UDim2.new(0,0,0,0),Enum.EasingDirection.Out,Enum.EasingStyle.Back,0.34,true)
 		--Main.MainGui.OpenButton.BackgroundTransparency = val and 0 or (Lib.CheckMouseInGui(Main.MainGui.OpenButton) and 0 or 0.2)
 		service.TweenService:Create(Main.MainGui.OpenButton,TweenInfo.new(0.2,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{BackgroundTransparency = val and 0 or (Lib.CheckMouseInGui(Main.MainGui.OpenButton) and 0 or 0.2)}):Play()
 
@@ -2226,6 +2228,72 @@ Main = (function()
 			{20,"TextLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,BorderSizePixel=0,Font=3,Name="AppName",Parent={18},Position=UDim2.new(0,2,0,38),Size=UDim2.new(1,-4,1,-40),Text="Explorer",TextColor3=Color3.new(1,1,1),TextSize=14,TextTransparency=0.10000000149012,TextTruncate=1,TextWrapped=true,TextYAlignment=0,}},
 			{21,"Frame",{BackgroundColor3=Color3.new(0,0.66666668653488,1),BorderSizePixel=0,Name="Highlight",Parent={18},Position=UDim2.new(0,0,1,-2),Size=UDim2.new(1,0,0,2),}},
 		})
+		local openButton = gui.OpenButton
+		local menuFrame = openButton.MainFrame
+		openButton.Size = UDim2.new(0,76,0,32)
+		openButton.Position = UDim2.new(0.5,0,0,8)
+		openButton.BackgroundColor3 = Color3.fromRGB(25,31,44)
+		openButton.Font = Enum.Font.GothamSemibold
+		openButton.TextSize = 13
+		openButton.TextColor3 = Color3.fromRGB(239,245,255)
+		openButton.TextTransparency = 0
+		local openCorner = openButton:FindFirstChildOfClass("UICorner")
+		if openCorner then openCorner.CornerRadius = UDim.new(0,10) end
+		local openStroke = Instance.new("UIStroke")
+		openStroke.Color = Color3.fromRGB(87,137,220)
+		openStroke.Transparency = 0.25
+		openStroke.Thickness = 1
+		openStroke.Parent = openButton
+		menuFrame.BackgroundColor3 = Color3.fromRGB(19,24,35)
+		menuFrame.Size = UDim2.new(0,252,0,260)
+		local menuCorner = menuFrame:FindFirstChildOfClass("UICorner")
+		if menuCorner then menuCorner.CornerRadius = UDim.new(0,12) end
+		local menuStroke = Instance.new("UIStroke")
+		menuStroke.Color = Color3.fromRGB(57,72,99)
+		menuStroke.Transparency = 0.08
+		menuStroke.Thickness = 1
+		menuStroke.Parent = menuFrame
+		local bottomFrame = menuFrame.BottomFrame
+		bottomFrame.BackgroundColor3 = Color3.fromRGB(25,31,44)
+		bottomFrame.Position = UDim2.new(0,0,1,-30)
+		bottomFrame.Size = UDim2.new(1,0,0,30)
+		bottomFrame.Settings.Position = UDim2.new(1,-54,0,0)
+		bottomFrame.Information.Position = UDim2.new(1,-28,0,0)
+		local appsFrame = menuFrame.AppsFrame
+		appsFrame.Size = UDim2.new(0,250,1,-31)
+		appsFrame.Position = UDim2.new(0.5,0,0,0)
+		appsFrame.ScrollBarImageColor3 = Color3.fromRGB(93,128,185)
+		appsFrame.ScrollBarThickness = 3
+		local appContainer = appsFrame.Container
+		appContainer.Position = UDim2.new(0,7,0,8)
+		appContainer.Size = UDim2.new(1,-14,0,2)
+		local appGrid = appContainer.UIGridLayout
+		appGrid.CellSize = UDim2.new(0,76,0,72)
+		appGrid.CellPadding = UDim2.new(0,2,0,5)
+		local appTemplate = gui.App
+		appTemplate.Main.BackgroundColor3 = Color3.fromRGB(31,39,55)
+		appTemplate.Main.Size = UDim2.new(1,0,0,72)
+		appTemplate.Main.Position = UDim2.new(0,0,0,0)
+		appTemplate.Main.AutoButtonColor = false
+		appTemplate.Main.Font = Enum.Font.Gotham
+		appTemplate.Main.Icon.Position = UDim2.new(0.5,-17,0,6)
+		appTemplate.Main.Icon.Size = UDim2.new(0,34,0,34)
+		appTemplate.Main.AppName.Font = Enum.Font.GothamMedium
+		appTemplate.Main.AppName.TextSize = 11
+		appTemplate.Main.AppName.Position = UDim2.new(0,3,0,43)
+		appTemplate.Main.AppName.Size = UDim2.new(1,-6,0,23)
+		appTemplate.Main.AppName.TextColor3 = Color3.fromRGB(218,228,244)
+		local appCorner = Instance.new("UICorner")
+		appCorner.CornerRadius = UDim.new(0,8)
+		appCorner.Parent = appTemplate.Main
+		local appStroke = Instance.new("UIStroke")
+		appStroke.Color = Color3.fromRGB(62,78,105)
+		appStroke.Transparency = 0.55
+		appStroke.Thickness = 1
+		appStroke.Parent = appTemplate.Main
+		appTemplate.Main.Highlight.BackgroundColor3 = Color3.fromRGB(98,166,255)
+		appTemplate.Main.Highlight.Size = UDim2.new(1,-18,0,2)
+		appTemplate.Main.Highlight.Position = UDim2.new(0,9,1,-3)
 		Main.MainGui = gui
 		Main.AppsFrame = gui.OpenButton.MainFrame.AppsFrame
 		Main.AppsContainer = Main.AppsFrame.Container

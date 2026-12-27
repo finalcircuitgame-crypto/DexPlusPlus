@@ -1,3 +1,11 @@
+## v1.0.20 (Aurora UI redesign)
+
+- Refresh the shared window chrome with a midnight-slate palette, gradient accent rail, rounded surfaces, clearer typography, and distinct window controls.
+- Redesign the app launcher as a larger, rounded app dock with refined app tiles, improved spacing, and a coordinated accent system.
+- Preserve existing app/module object contracts and the 20px legacy titlebar layout so Explorer and Properties retain their current content positioning.
+
+- Publish Dex++ v1.0.20 [publish-release:v1.0.20]
+
 ## v1.0.19 (Spring motion system)
 
 - Publish Dex++ v1.0.19 [publish-release:v1.0.19] (final release build)

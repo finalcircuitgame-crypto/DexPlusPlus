@@ -1,6 +1,6 @@
-# Dex++ v1.0.19
+# Dex++ v1.0.20
 
-Latest release: **v1.0.19**
+Latest release: **v1.0.20**
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -12,6 +12,12 @@ Dex++ is a modular extended version of Moon's Dex, made to fulfill some Moon's D
 loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases/latest/download/loader.lua"))()
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
+
+## v1.0.20 (Aurora UI redesign)
+
+- Refresh the shared window chrome with a midnight-slate palette, gradient accent rail, rounded surfaces, clearer typography, and distinct window controls.
+- Redesign the app launcher as a larger, rounded app dock with refined app tiles, improved spacing, and a coordinated accent system.
+- Preserve existing app/module object contracts and the 20px legacy titlebar layout so Explorer and Properties retain their current content positioning.
 
 ## v1.0.19 (Spring motion system)
 
