@@ -50,7 +50,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dexplusplus-loader-${{ github.sha }}
-          path: loader.lua
+          path: |
+            loader.lua
+            out.lua
           if-no-files-found: error
 
       - name: Resolve target release tag
@@ -83,7 +85,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release_tag.outputs.tag }}
-          files: loader.lua
+          files: |
+            loader.lua
+            out.lua
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
