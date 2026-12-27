@@ -1,5 +1,7 @@
 ## v1.0.17 (Explorer developer actions)
 
+- Publish Dex++ v1.0.17 [publish-release:v1.0.17]
+
 - Expose the registered Developer Quick Actions in the Explorer right-click menu for a single selected instance.
 - Add Copy WaitForChild Path, Copy IsA Guard, Copy GetChildren Loop, Copy GetDescendants Loop, Copy Instance Inspector, and Copy Hierarchy Audit to the visible menu.
 - Keep the actions available only when clipboard support exists and exactly one instance is selected.
