@@ -201,7 +201,7 @@ Main = (function()
 	Main.Elevated = false
 	Main.AllowDraggableOnMobile = true
 	Main.MissingEnv = {}
-	Main.Version = "1.0.14"
+	Main.Version = "1.0.15"
 	Main.Mouse = plr:GetMouse()
 	Main.AppControls = {}
 	Main.Apps = Apps
@@ -370,33 +370,77 @@ Main = (function()
 
 				if not control then Main.Error("Missing Embedded Module: "..name) end
 			else
-				-- Get hash data
-				local hashs = Main.ModuleHashData
-				if not hashs then
-					local s,hashDataStr = pcall(oldgame.HttpGet, game, "https://api.github.com/repos/"..Main.GitRepoName.."/ModuleHashs.dat")
-					if not s then Main.Error("Failed to get module hashs") end
+				-- Modules are distributed as independent files. Pin downloads to this
+				-- runtime's release tag so a loader can never mix module versions.
+				local moduleUrl = "https://raw.githubusercontent.com/"
+					.. Main.GitRepoName
+					.. "/v" .. Main.Version
+					.. "/modules/" .. name .. ".lua"
+				local cachePath = "dex/ModuleCache/" .. Main.Version .. "/" .. name .. ".lua"
 
-					local s,hashData = pcall(service.HttpService.JSONDecode,service.HttpService,hashDataStr)
-					if not s then Main.Error("Failed to decode module hash JSON") end
+				local function loadModuleSource(source)
+					if type(source) ~= "string" or source:match("^%s*$") then
+						return nil, "module source is empty"
+					end
+					if type(loadstring) ~= "function" then
+						return nil, "loadstring is unavailable"
+					end
 
-					hashs = hashData
-					Main.ModuleHashData = hashs
+					local chunk, compileError = loadstring(source, "@Dex++/" .. name)
+					if type(chunk) ~= "function" then
+						return nil, tostring(compileError or "module compilation failed")
+					end
+
+					local ok, result = pcall(chunk)
+					if not ok then
+						return nil, tostring(result)
+					end
+					if type(result) ~= "table"
+						or type(result.InitDeps) ~= "function"
+						or type(result.Main) ~= "function"
+						or type(result.InitAfterMain) ~= "function" then
+						return nil, "module returned an invalid controller"
+					end
+
+					return result
 				end
 
-				-- Check if local copy exists with matching hashs
-				local hashfunc = (syn and syn.crypt.hash) or function() return "" end
-				local filePath = "dex/ModuleCache/"..name..".lua"
-				local s,moduleStr = pcall(env.readfile,filePath)
+				-- Cache is optional. A missing filesystem API must not prevent startup.
+				if type(env.readfile) == "function" then
+					local cacheOk, cachedSource = pcall(env.readfile, cachePath)
+					if cacheOk then
+						local cachedControl, cacheError = loadModuleSource(cachedSource)
+						if cachedControl then
+							control = cachedControl
+						else
+							warn("[Dex++] Ignoring cached " .. name .. " module: " .. tostring(cacheError))
+						end
+					end
+				end
 
-				if s and hashfunc(moduleStr) == hashs[name] then
-					control = loadstring(moduleStr)()
-				else
-					-- Download and cache
-					local s,moduleStr = pcall(oldgame.HttpGet, game, "https://api.github.com/repos/"..Main.GitRepoName.."/modules/"..name..".lua")
-					if not s then Main.Error("Failed to get external module data of "..name) end
+				if not control then
+					local downloadOk, moduleStr = pcall(oldgame.HttpGet, game, moduleUrl, true)
+					if not downloadOk then
+						error("Failed to download module " .. name .. ": " .. tostring(moduleStr), 2)
+					end
 
-					env.writefile(filePath,moduleStr)
-					control = loadstring(moduleStr)()
+					local downloadedControl, loadError = loadModuleSource(moduleStr)
+					if not downloadedControl then
+						error("Failed to load module " .. name .. ": " .. tostring(loadError), 2)
+					end
+					control = downloadedControl
+
+					if type(env.writefile) == "function" then
+						if type(env.makefolder) == "function" then
+							pcall(env.makefolder, "dex")
+							pcall(env.makefolder, "dex/ModuleCache")
+							pcall(env.makefolder, "dex/ModuleCache/" .. Main.Version)
+						end
+						local cacheWriteOk, cacheWriteError = pcall(env.writefile, cachePath, moduleStr)
+						if not cacheWriteOk then
+							warn("[Dex++] Could not cache " .. name .. " module: " .. tostring(cacheWriteError))
+						end
+					end
 				end
 			end
 
