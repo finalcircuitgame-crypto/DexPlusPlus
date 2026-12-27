@@ -1,3 +1,12 @@
+## v1.0.21 (Solara Save Instance compatibility)
+
+- Route Save Instance through the maintained `finalcircuitgame-crypto/UniversalSynSaveInstance` fork instead of Solara's native `saveinstance` global or the upstream USSI repository.
+- Call the fork with its supported `(Instance, options)` signature while preserving the Dex++ filename and option controls.
+- Add GitHub Raw/jsDelivr retries, cache-busting, and response validation when loading the fork.
+- Preserve full error tracebacks in the Save Instance console output.
+
+- Publish Dex++ v1.0.21 [publish-release:v1.0.21] (release build)
+
 ## v1.0.20 (Aurora UI redesign)
 
 - Refresh the shared window chrome with a midnight-slate palette, gradient accent rail, rounded surfaces, clearer typography, and distinct window controls.

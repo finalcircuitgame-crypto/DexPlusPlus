@@ -1,6 +1,6 @@
-# Dex++ v1.0.20
+# Dex++ v1.0.21
 
-Latest release: **v1.0.20**
+Latest release: **v1.0.21**
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -12,6 +12,12 @@ Dex++ is a modular extended version of Moon's Dex, made to fulfill some Moon's D
 loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases/latest/download/loader.lua"))()
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
+
+## v1.0.21 (Solara Save Instance compatibility)
+
+- Route Save Instance through the maintained `finalcircuitgame-crypto/UniversalSynSaveInstance` fork instead of Solara's native `saveinstance` global or the upstream USSI repository.
+- Call the fork with its supported `(Instance, options)` signature and preserve Dex++'s filename/options UI.
+- Add GitHub Raw/jsDelivr retries, cache-busting, source validation, and full traceback reporting for adapter errors.
 
 ## v1.0.20 (Aurora UI redesign)
 
@@ -124,7 +130,7 @@ Here are the features that were added/fixed in Dex++
 - Updated API
 - Uses Konstant, [Advanced Decompiler](https://github.com/w-a-e/Advanced-Decompiler-V3), [Shiny](https://github.com/AZYsGithub/shiny)/[Medal](https://github.com/shrimp-nz/medal), and optional [Luacid](https://luacid.dev/) as fallback decompilers (for shitsploits who doesn't have it)
     > 'getscriptbytecode' is required
-- Uses [USSI](https://github.com/luau/UniversalSynSaveInstance/tree/main) as fallback saveinstance
+- Uses the maintained [Dex++ USSI fork](https://github.com/finalcircuitgame-crypto/UniversalSynSaveInstance) as its Save Instance engine
 - Mobile Input Support (Window drag, resizing works fully on touch)
 - Console Output
 - Model Viewer (basically 3D Preview)
@@ -160,7 +166,7 @@ Every donation is highly apreciated, this is compeletely optional.
 
 ## Third Party Components
 - Konstant Decompiler (Let me know)
-- [UniversalSynapseSaveInstance (USSI)](https://github.com/luau/UniversalSynSaveInstance)
+- [UniversalSynSaveInstance (USSI fork)](https://github.com/finalcircuitgame-crypto/UniversalSynSaveInstance)
 - [Advanced Decompiler](https://github.com/w-a-e/Advanced-Decompiler-V3)
 - [Shiny](https://github.com/rocult/shiny)/[Medal](https://github.com/shrimp-nz/medal)
 - [Luacid](https://luacid.dev/) (optional hosted decompiler API)
@@ -168,7 +174,7 @@ Every donation is highly apreciated, this is compeletely optional.
 ## License
 [![Dex++ License](https://img.shields.io/badge/Dex++-License-green)](https://github.com/AZYsGithub/DexPlusPlus/blob/main/LICENSE)
 
-[![USSI License](https://img.shields.io/badge/USSI-License-green)](https://github.com/luau/UniversalSynSaveInstance/blob/main/LICENSE)
+[![USSI License](https://img.shields.io/badge/USSI-License-green)](https://github.com/finalcircuitgame-crypto/UniversalSynSaveInstance/blob/main/LICENSE)
 
 ## Credits
 - [MasterDevelopments](https://github.com/finalcircuitgame-crypto) – Developer and maintainer of this Dex++ fork  
