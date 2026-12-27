@@ -15,10 +15,9 @@ For specific versions, go to [releases](https://github.com/finalcircuitgame-cryp
 
 ## v1.0.18 (Fluid interaction animations)
 
-- Expose the developer copy actions in the Explorer right-click menu when one instance is selected.
-- Add Copy IsA Guard, Copy GetChildren Loop, Copy GetDescendants Loop, Copy Instance Inspector, and Copy Hierarchy Audit.
-- Keep Copy WaitForChild Path available alongside the new actions.
-- Show these actions only when clipboard support is available.
+- Use dedicated mouse-enter and mouse-leave signals for consistent hover feedback.
+- Apply smoother Quint easing to hover and window transitions, with a faster press response.
+- Match the close animation wait to its tween duration so the window is not detached before the transition finishes.
 
 ## v1.0.14 (Hierarchy Audit)
 
