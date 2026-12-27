@@ -1,6 +1,6 @@
-# Dex++ v1.0.16
+# Dex++ v1.0.17
 
-Latest release: **v1.0.16**
+Latest release: **v1.0.17**
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -13,7 +13,7 @@ loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
 
-## v1.0.16 (Resilient live module delivery)
+## v1.0.17 (Expose Explorer developer actions)
 
 - Fetch feature modules from the live `main` branch instead of pinning downloads to a release tag.
 - Add GitHub Raw and jsDelivr fallback with three retries per provider and cache-busting query parameters.
@@ -165,3 +165,4 @@ Every donation is highly apreciated, this is compeletely optional.
 - [Cazan](https://github.com/Cazzanos) – Helped me develop the Model Viewer  
 - [Moon](https://github.com/LorekeeperZinnia/Dex) – Original Dex Explorer  
 - [Toon](https://github.com/Toon-arch) – Contributor and IY's Dex parts and components
+
