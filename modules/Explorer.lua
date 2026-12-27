@@ -1909,11 +1909,11 @@ local function main()
 				for index = 1, #sList do
 					local path = Explorer.GetWaitForChildPath(sList[index].Obj)
 					if path then
-						result[#result + 1] = "\\t" .. path .. ","
+						result[#result + 1] = "\t" .. path .. ","
 					end
 				end
 				result[#result + 1] = "}"
-				env.setclipboard(table.concat(result, "\\n"))
+				env.setclipboard(table.concat(result, "\n"))
 			end
 		end})
 
