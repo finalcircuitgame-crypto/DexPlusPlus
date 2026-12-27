@@ -201,7 +201,7 @@ Main = (function()
 	Main.Elevated = false
 	Main.AllowDraggableOnMobile = true
 	Main.MissingEnv = {}
-	Main.Version = "1.0.15"
+	Main.Version = "1.0.16"
 	Main.Mouse = plr:GetMouse()
 	Main.AppControls = {}
 	Main.Apps = Apps
@@ -355,6 +355,7 @@ Main = (function()
 	Main.LoadModule = function(name)
 		if Main.Elevated then -- If you don't have filesystem api then ur outta luck tbh
 			local control
+			local moduleStr
 
 			if EmbeddedModules then -- Offline Modules
 				local moduleLoader = EmbeddedModules[name]
@@ -370,17 +371,50 @@ Main = (function()
 
 				if not control then Main.Error("Missing Embedded Module: "..name) end
 			else
-				-- Modules are distributed as independent files. Pin downloads to this
-				-- runtime's release tag so a loader can never mix module versions.
-				local moduleUrl = "https://raw.githubusercontent.com/"
-					.. Main.GitRepoName
-					.. "/v" .. Main.Version
-					.. "/modules/" .. name .. ".lua"
-				local cachePath = "dex/ModuleCache/" .. Main.Version .. "/" .. name .. ".lua"
+
+				-- Modules are fetched from the live main branch, with GitHub Raw and
+				-- jsDelivr fallback. Always try the network before using a cached copy.
+				local moduleUrls = {
+					"https://raw.githubusercontent.com/" .. Main.GitRepoName
+						.. "/main/modules/" .. name .. ".lua",
+					"https://cdn.jsdelivr.net/gh/" .. Main.GitRepoName
+						.. "@main/modules/" .. name .. ".lua"
+				}
+				local cachePath = "dex/ModuleCache/main/" .. name .. ".lua"
+
+				local function cacheToken()
+					local ok, token = pcall(function()
+						return service.HttpService:GenerateGUID(false)
+					end)
+					if ok and type(token) == "string" and token ~= "" then
+						return token
+					end
+					return tostring(os.time()) .. "-" .. tostring(math.random(1, 1000000000))
+				end
+
+				local function validateModuleSource(source)
+					if type(source) ~= "string" or #source < 1000 then
+						return false, "Source too small or not a string"
+					end
+
+					local trimmed = source:match("^%s*(.*)$") or source
+					if trimmed:sub(1, 1) == "<" then
+						return false, "Received HTML instead of Luau"
+					end
+
+					if not source:find("InitDeps", 1, true)
+						or not source:find("InitAfterMain", 1, true)
+						or not source:find("return", 1, true) then
+						return false, "Module controller markers missing"
+					end
+
+					return true
+				end
 
 				local function loadModuleSource(source)
-					if type(source) ~= "string" or source:match("^%s*$") then
-						return nil, "module source is empty"
+					local valid, validationError = validateModuleSource(source)
+					if not valid then
+						return nil, validationError
 					end
 					if type(loadstring) ~= "function" then
 						return nil, "loadstring is unavailable"
@@ -399,47 +433,84 @@ Main = (function()
 						or type(result.InitDeps) ~= "function"
 						or type(result.Main) ~= "function"
 						or type(result.InitAfterMain) ~= "function" then
-						return nil, "module returned an invalid controller"
+						return nil, "Module returned an invalid controller"
 					end
 
 					return result
 				end
 
-				-- Cache is optional. A missing filesystem API must not prevent startup.
-				if type(env.readfile) == "function" then
+				local downloadErrors = {}
+				for providerIndex, baseUrl in ipairs(moduleUrls) do
+					local provider = providerIndex == 1 and "GitHub" or "jsDelivr"
+					for attempt = 1, 3 do
+						print(("[Dex++] %s %s attempt %d/3"):format(name, provider, attempt))
+
+						local requestUrl = baseUrl .. "?_dexpp_nocache=" .. cacheToken()
+						local requestOk, response = pcall(function()
+							return oldgame:HttpGet(requestUrl, true)
+						end)
+
+						if requestOk then
+							local downloadedControl, loadError = loadModuleSource(response)
+							if downloadedControl then
+								control = downloadedControl
+								moduleStr = response
+								print(("[Dex++] Loaded %s (%d bytes) from %s"):format(
+									name,
+									#moduleStr,
+									provider
+								))
+								break
+							end
+							table.insert(downloadErrors, provider .. ": " .. tostring(loadError))
+							warn("[Dex++] " .. name .. " " .. provider .. ": " .. tostring(loadError))
+						else
+							table.insert(downloadErrors, provider .. ": " .. tostring(response))
+							warn("[Dex++] " .. name .. " " .. provider .. " HTTP error: " .. tostring(response))
+						end
+
+						if attempt < 3 then
+							task.wait(attempt)
+						end
+					end
+
+					if control then
+						break
+					end
+				end
+
+				-- A cached copy is a last-resort offline fallback, never the first choice.
+				if not control and type(env.readfile) == "function" then
 					local cacheOk, cachedSource = pcall(env.readfile, cachePath)
 					if cacheOk then
 						local cachedControl, cacheError = loadModuleSource(cachedSource)
 						if cachedControl then
 							control = cachedControl
+							warn("[Dex++] Using cached " .. name .. " module because both providers failed.")
 						else
-							warn("[Dex++] Ignoring cached " .. name .. " module: " .. tostring(cacheError))
+							warn("[Dex++] Ignoring invalid cached " .. name .. " module: " .. tostring(cacheError))
 						end
 					end
 				end
 
 				if not control then
-					local downloadOk, moduleStr = pcall(oldgame.HttpGet, game, moduleUrl, true)
-					if not downloadOk then
-						error("Failed to download module " .. name .. ": " .. tostring(moduleStr), 2)
-					end
+					error(
+						"Failed to download/load module " .. name .. " from GitHub and jsDelivr: "
+							.. table.concat(downloadErrors, " | "),
+						2
+					)
+				end
 
-					local downloadedControl, loadError = loadModuleSource(moduleStr)
-					if not downloadedControl then
-						error("Failed to load module " .. name .. ": " .. tostring(loadError), 2)
+				-- Cache only a source that compiled and returned a valid module controller.
+				if moduleStr and type(env.writefile) == "function" then
+					if type(env.makefolder) == "function" then
+						pcall(env.makefolder, "dex")
+						pcall(env.makefolder, "dex/ModuleCache")
+						pcall(env.makefolder, "dex/ModuleCache/main")
 					end
-					control = downloadedControl
-
-					if type(env.writefile) == "function" then
-						if type(env.makefolder) == "function" then
-							pcall(env.makefolder, "dex")
-							pcall(env.makefolder, "dex/ModuleCache")
-							pcall(env.makefolder, "dex/ModuleCache/" .. Main.Version)
-						end
-						local cacheWriteOk, cacheWriteError = pcall(env.writefile, cachePath, moduleStr)
-						if not cacheWriteOk then
-							warn("[Dex++] Could not cache " .. name .. " module: " .. tostring(cacheWriteError))
-						end
+					local cacheWriteOk, cacheWriteError = pcall(env.writefile, cachePath, moduleStr)
+					if not cacheWriteOk then
+						warn("[Dex++] Could not cache " .. name .. " module: " .. tostring(cacheWriteError))
 					end
 				end
 			end
