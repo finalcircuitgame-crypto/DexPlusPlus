@@ -3172,7 +3172,7 @@ local function main()
 
 			if not self.Aligned then
 				self:StopTweens()
-				local ti = TweenInfo.new(0.24,Enum.EasingStyle.Quint,Enum.EasingDirection.InOut)
+				local ti = TweenInfo.new(0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.InOut)
 				local closeTime = tick()
 				self.LastClose = closeTime
 				self.OpenPosition = self.GuiElems.Main.Position
@@ -3188,7 +3188,7 @@ local function main()
 				self:DoTween(self.GuiElems.Close.ImageLabel,ti,{ImageTransparency = 1})
 				self:DoTween(self.GuiElems.TopBar,ti,{BackgroundTransparency = 1})
 				self:DoTween(self.GuiElems.Outlines,ti,{ImageTransparency = 1})
-				Lib.FastWait(0.2)
+				Lib.FastWait(0.24)
 				if closeTime ~= self.LastClose then return end
 			end
 
