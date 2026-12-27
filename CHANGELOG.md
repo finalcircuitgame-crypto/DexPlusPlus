@@ -4,7 +4,7 @@
 - Redesign the app launcher as a larger, rounded app dock with refined app tiles, improved spacing, and a coordinated accent system.
 - Preserve existing app/module object contracts and the 20px legacy titlebar layout so Explorer and Properties retain their current content positioning.
 
-- Publish Dex++ v1.0.20 [publish-release:v1.0.20]
+- Publish Dex++ v1.0.20 [publish-release:v1.0.20] (release build)
 
 ## v1.0.19 (Spring motion system)
 
