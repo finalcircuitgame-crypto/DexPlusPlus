@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.16 (Resilient live module delivery)
+
+- Fetch feature modules from the live `main` branch instead of pinning downloads to a release tag.
+- Add GitHub Raw and jsDelivr fallback with three retries per provider and cache-busting query parameters.
+- Validate source before compilation and report provider-specific failures.
+- Use validated cached modules only as a last-resort offline fallback, preventing stale cache entries from hiding current branch updates.
+
+
 ## v1.0.15 (Modular distribution)
 
 - Replace the monolithic release script with a lightweight loader that downloads each feature module separately from the matching version tag.
