@@ -201,7 +201,7 @@ Main = (function()
 	Main.Elevated = false
 	Main.AllowDraggableOnMobile = true
 	Main.MissingEnv = {}
-	Main.Version = "1.0.20"
+	Main.Version = "1.0.21"
 	Main.Mouse = plr:GetMouse()
 	Main.AppControls = {}
 	Main.Apps = Apps
@@ -692,42 +692,93 @@ Main = (function()
 		env.listfiles = listfiles
 		env.loadfile = loadfile
 		local function createSaveInstanceAdapter(saveFunction)
+			if type(saveFunction) ~= "function" then
+				error("USSI loader did not return a save function.", 2)
+			end
+
 			return function(obj, filepath, options)
 				if typeof(obj) ~= "Instance" then
 					error("SaveInstance expected an Instance as its first argument", 2)
 				end
-				if type(options) ~= "table" then
-					options = {}
+
+				local saveOptions = type(options) == "table" and table.clone(options) or {}
+				if type(filepath) == "string" and filepath ~= "" then
+					saveOptions.FilePath = filepath
 				end
-				
-				-- USSI and UNC-style saveinstance APIs accept one options table.
-				-- Dex++'s UI uses the legacy (object, filename, options) signature.
-				local saveOptions = table.clone(options)
-				saveOptions.FilePath = filepath
-				saveOptions.Object = obj
-				return saveFunction(saveOptions)
+
+				-- The USSI engine accepts (Instance, options). Do not route through
+				-- the executor's global saveinstance: its signature can differ.
+				return saveFunction(obj, saveOptions)
 			end
 		end
-		
-		if type(saveinstance) == "function" then
-			-- Normalize executor-provided saveinstance implementations too.
-			env.saveinstance = createSaveInstanceAdapter(saveinstance)
-		else
-			if game:GetService("RunService"):IsStudio() then
-				env.saveinstance = function()
-					error("No executor saveinstance is available in Roblox Studio.", 2)
-				end
-			else
-				local Params = {
-					RepoURL = "https://raw.githubusercontent.com/luau/UniversalSynSaveInstance/main/",
-					SSI = "saveinstance",
-				}
-				local synsaveinstance = loadstring(
-					oldgame:HttpGet(Params.RepoURL .. Params.SSI .. ".luau", true),
-					Params.SSI
-				)()
-				env.saveinstance = createSaveInstanceAdapter(synsaveinstance)
+
+		local function loadUSSIEngine()
+			if type(loadstring) ~= "function" then
+				error("Dex++ requires loadstring to load its USSI engine.", 2)
 			end
+
+			-- Always use the maintained Dex++ USSI fork, never the upstream repo
+			-- or the executor's native saveinstance implementation.
+			-- UniversalSynSaveInstance https://discord.gg/wx4ThpAsmw
+			local baseUrls = {
+				"https://raw.githubusercontent.com/finalcircuitgame-crypto/UniversalSynSaveInstance/main/saveinstance.luau",
+				"https://cdn.jsdelivr.net/gh/finalcircuitgame-crypto/UniversalSynSaveInstance@main/saveinstance.luau",
+			}
+			local errors = {}
+
+			for providerIndex, baseUrl in ipairs(baseUrls) do
+				local provider = providerIndex == 1 and "GitHub Raw" or "jsDelivr"
+				for attempt = 1, 3 do
+					local token
+					pcall(function()
+						token = service.HttpService:GenerateGUID(false)
+					end)
+					token = token or (tostring(os.time()) .. "-" .. tostring(math.random(1, 1000000000)))
+
+					local requestOk, source = pcall(function()
+						return oldgame:HttpGet(baseUrl .. "?_dexpp_ussi=" .. token, true)
+					end)
+
+					if requestOk and type(source) == "string" and #source > 1000 then
+						local trimmed = source:match("^%s*(.*)$") or source
+						if trimmed:sub(1, 1) ~= "<"
+							and source:find("local function synsaveinstance", 1, true)
+							and source:find("return synsaveinstance", 1, true) then
+							local compileOk, chunk, compileError = pcall(loadstring, source, "@Dex++/USSI")
+							if compileOk and type(chunk) == "function" then
+								local runOk, saveFunction = pcall(chunk)
+								if runOk and type(saveFunction) == "function" then
+									print(("[Dex++] Loaded USSI from %s (%d bytes)"):format(provider, #source))
+									return saveFunction
+								end
+								table.insert(errors, provider .. " execution: " .. tostring(saveFunction))
+							else
+								table.insert(errors, provider .. " compile: " .. tostring(compileError or chunk))
+							end
+						else
+							table.insert(errors, provider .. ": response was not the expected USSI source")
+						end
+					elseif requestOk then
+						table.insert(errors, provider .. ": response was empty or incomplete")
+					else
+						table.insert(errors, provider .. " HTTP: " .. tostring(source))
+					end
+
+					if attempt < 3 then
+						task.wait(0.4 * attempt)
+					end
+				end
+			end
+
+			error("Could not load Dex++'s USSI fork: " .. table.concat(errors, " | "), 2)
+		end
+
+		if game:GetService("RunService"):IsStudio() then
+			env.saveinstance = function()
+				error("No executor saveinstance is available in Roblox Studio.", 2)
+			end
+		else
+			env.saveinstance = createSaveInstanceAdapter(loadUSSIEngine())
 		end
 		
 		env.parsefile = function(name)
