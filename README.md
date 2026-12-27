@@ -132,7 +132,7 @@ The builder verifies that every module listed in `Main.ModuleList` exists, but d
 
 ### Release automation
 
-GitHub Actions builds and verifies `loader.lua` on pushes and pull requests. When a GitHub Release is published, the workflow attaches the lightweight loader to that release. Feature modules remain separate files in the same version tag and are fetched on demand at startup. The release also includes a tiny `out.lua` shim so older install snippets continue to work without restoring the monolithic bundle.
+GitHub Actions builds and verifies `loader.lua` on pushes and pull requests. When a GitHub Release is published, the workflow attaches the lightweight loader to that release. Feature modules remain separate files in the same version tag and are fetched on demand at startup. The release also includes a tiny `out.lua` shim at the old download path, preserving existing install snippets without restoring the monolithic bundle.
 
 ## About Dex Roadmap
 The concept of the Dex roadmap is amazing, however neither me nor Moon have the ability to fulfil the full roadmap. I did have added few stuffs in my fork but mostly of them are beyond my limit and i did this project for fun.
