@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.13 (Developer Quick Actions)
+
+- Add Copy WaitForChild Path for replication-friendly instance references, with multi-selection support.
+- Add Copy IsA Guard to generate a class-checked Luau snippet for the selected instance.
+- Add Copy GetChildren Loop for direct-child iteration.
+- Add Copy GetDescendants Loop for recursive descendant iteration.
+- Add Copy Instance Inspector to print the selected instance's name, class, full path, and attributes.
+
 ## v1.0.12 (Motion and UX refresh)
 
 - Add eased hover, press, and release feedback to shared buttons, with tween cancellation to prevent overlapping transitions.

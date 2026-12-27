@@ -1869,6 +1869,121 @@ local function main()
 			return str
 		end
 
+		-- Generate a resilient Luau reference that waits for each child to replicate.
+		-- Services use GetService; all other instances use WaitForChild.
+		Explorer.GetWaitForChildPath = function(obj)
+			if not obj then return nil end
+
+			local chain = {}
+			local current = obj
+			while current and current ~= game do
+				table.insert(chain, 1, current)
+				current = current.Parent
+			end
+
+			if current ~= game then
+				return nil
+			end
+
+			local path = "game"
+			for index = 1, #chain do
+				local instance = chain[index]
+				local className = instance.ClassName
+				if instance.Parent == game and API.Classes[className] and API.Classes[className].Tags.Service then
+					path = path .. ':GetService("' .. Lib.FormatLuaString(className) .. '")'
+				else
+					path = path .. ':WaitForChild("' .. Lib.FormatLuaString(instance.Name) .. '")'
+				end
+			end
+
+			return path
+		end
+
+		context:Register("COPY_WAITFORCHILD_PATH", {Name = "Copy WaitForChild Path", OnClick = function()
+			local sList = selection.List
+			if #sList == 1 then
+				local path = Explorer.GetWaitForChildPath(sList[1].Obj)
+				if path then env.setclipboard(path) end
+			elseif #sList > 1 then
+				local result = {"{"}
+				for index = 1, #sList do
+					local path = Explorer.GetWaitForChildPath(sList[index].Obj)
+					if path then
+						result[#result + 1] = "\t" .. path .. ","
+					end
+				end
+				result[#result + 1] = "}"
+				env.setclipboard(table.concat(result, "\n"))
+			end
+		end})
+
+
+		-- Developer Quick Actions: copy common, safe Luau inspection patterns.
+		local function getSingleSelectedReference()
+			if #selection.List ~= 1 then return nil end
+			local obj = selection.List[1].Obj
+			if not obj then return nil end
+			return obj, Explorer.GetWaitForChildPath(obj)
+		end
+
+		local function copyGeneratedSnippet(lines)
+			if lines then
+				env.setclipboard(table.concat(lines, "\n"))
+			end
+		end
+
+		context:Register("COPY_ISA_GUARD", {Name = "Copy IsA Guard", OnClick = function()
+			local obj, path = getSingleSelectedReference()
+			if not obj or not path then return end
+			copyGeneratedSnippet({
+				"local target = " .. path,
+				"",
+				'if target:IsA("' .. Lib.FormatLuaString(obj.ClassName) .. '") then',
+				'\tprint("Matched ' .. Lib.FormatLuaString(obj.ClassName) .. ':", target:GetFullName())',
+				"end"
+			})
+		end})
+
+		context:Register("COPY_CHILD_LOOP", {Name = "Copy GetChildren Loop", OnClick = function()
+			local obj, path = getSingleSelectedReference()
+			if not obj or not path then return end
+			copyGeneratedSnippet({
+				"local parent = " .. path,
+				"",
+				"for _, child in ipairs(parent:GetChildren()) do",
+				'\tprint(child.Name, child.ClassName)',
+				"end"
+			})
+		end})
+
+		context:Register("COPY_DESCENDANT_LOOP", {Name = "Copy GetDescendants Loop", OnClick = function()
+			local obj, path = getSingleSelectedReference()
+			if not obj or not path then return end
+			copyGeneratedSnippet({
+				"local root = " .. path,
+				"",
+				"for _, descendant in ipairs(root:GetDescendants()) do",
+				'\tprint(descendant:GetFullName(), descendant.ClassName)',
+				"end"
+			})
+		end})
+
+		context:Register("COPY_INSTANCE_INSPECTOR", {Name = "Copy Instance Inspector", OnClick = function()
+			local obj, path = getSingleSelectedReference()
+			if not obj or not path then return end
+			copyGeneratedSnippet({
+				"local target = " .. path,
+				"",
+				'print("Name:", target.Name)',
+				'print("Class:", target.ClassName)',
+				'print("Path:", target:GetFullName())',
+				"",
+				"for attributeName, attributeValue in pairs(target:GetAttributes()) do",
+				'\tprint("Attribute:", attributeName, attributeValue)',
+				"end"
+			})
+		end})
+
 		context:Register("COPY_PATH",{Name = "Copy Path", IconMap = Explorer.LegacyClassIcons, Icon = 50, OnClick = function()
 			local sList = selection.List
 			if #sList == 1 then
