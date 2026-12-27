@@ -1,4 +1,4 @@
-# Dex++ v1.0.11
+# Dex++ v1.0.12
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -10,6 +10,12 @@ Dex++ is an extended version of Moon's Dex, made to fulfill some Moon's Dex prop
 loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases/latest/download/out.lua"))()
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
+
+## v1.0.12 (Motion and UX refresh)
+
+- Add eased hover, press, and release feedback to shared buttons.
+- Refresh floating-window open and close motion with coordinated fade, lift, and size transitions.
+- Preserve window positions when reopening.
 
 ## v1.0.11 (Performance update)
 
