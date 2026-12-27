@@ -297,8 +297,25 @@ local function main()
 		local mode = data and data.Mode or 1
 		local control = {}
 		local activeTween
-		local hoverTweenInfo = TweenInfo.new(0.2,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
-		local pressTweenInfo = TweenInfo.new(0.12,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+		local scaleTween
+		local buttonScale = button:FindFirstChild("DexSpringScale")
+		if not buttonScale then
+			buttonScale = Instance.new("UIScale")
+			buttonScale.Name = "DexSpringScale"
+			buttonScale.Scale = 1
+			buttonScale.Parent = button
+		end
+
+		-- Separate visual-color timing from the spring response so the button
+		-- compresses immediately, then softly overshoots and settles on release.
+		local hoverTweenInfo = TweenInfo.new(0.30,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+		local pressTweenInfo = TweenInfo.new(0.13,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+		local hoverSpringInfo = TweenInfo.new(0.36,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
+		local pressSpringInfo = TweenInfo.new(0.12,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+		local releaseSpringInfo = TweenInfo.new(0.46,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
+		local restingScale = data and data.RestScale or 1
+		local hoveredScale = data and data.HoverScale or 1.035
+		local pressedScale = data and data.PressScale or 0.955
 
 		if mode == 2 then
 			local lerpTo = data.LerpTo or Color3.new(0,0,0)
@@ -311,14 +328,22 @@ local function main()
 
 		local function animate()
 			if disabled then return end
+
+			local visualInfo = holding and pressTweenInfo or hoverTweenInfo
+			local springInfo = holding and pressSpringInfo or (hovered and hoverSpringInfo or releaseSpringInfo)
+			local targetScale = holding and pressedScale or (hovered and hoveredScale or restingScale)
+
 			if activeTween then
 				activeTween:Cancel()
 				activeTween = nil
 			end
+			if scaleTween then
+				scaleTween:Cancel()
+				scaleTween = nil
+			end
 
-			local tweenInfo = holding and pressTweenInfo or hoverTweenInfo
 			if mode == 1 then
-				activeTween = service.TweenService:Create(button,tweenInfo,{
+				activeTween = service.TweenService:Create(button,visualInfo,{
 					BackgroundTransparency = (holding and 0 or (hovered and 0.4 or 1))
 				})
 			else
@@ -327,13 +352,14 @@ local function main()
 				if control.OutlineColor then
 					goals.BorderColor3 = holding and control.PressColor or control.OutlineColor
 				end
-				activeTween = service.TweenService:Create(button,tweenInfo,goals)
+				activeTween = service.TweenService:Create(button,visualInfo,goals)
 			end
+
+			scaleTween = service.TweenService:Create(buttonScale,springInfo,{Scale = targetScale})
 			activeTween:Play()
+			scaleTween:Play()
 		end
 
-		-- Dedicated hover signals avoid relying on mouse-movement input events,
-		-- which can be inconsistent when the pointer enters an already-rendered GUI.
 		button.MouseEnter:Connect(function()
 			if disabled then return end
 			hovered = true
@@ -370,6 +396,8 @@ local function main()
 			holding = false
 			hovered = false
 			if activeTween then activeTween:Cancel() activeTween = nil end
+			if scaleTween then scaleTween:Cancel() scaleTween = nil end
+			buttonScale.Scale = restingScale
 			if mode == 1 then
 				button.BackgroundTransparency = 1
 			else
@@ -2447,7 +2475,7 @@ local function main()
 
 		local displayOrderStart
 		local sideDisplayOrder
-		local sideTweenInfo = TweenInfo.new(0.3,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+		local sideTweenInfo = TweenInfo.new(0.46,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
 		local tweens = {}
 		local isA = game.IsA
 
@@ -2610,10 +2638,18 @@ local function main()
 			})
 
 			local guiMain = gui.Main
+			local windowScale = guiMain:FindFirstChild("DexSpringScale")
+			if not windowScale then
+				windowScale = Instance.new("UIScale")
+				windowScale.Name = "DexSpringScale"
+				windowScale.Scale = 1
+				windowScale.Parent = guiMain
+			end
 			local guiTopBar = guiMain.TopBar
 			local guiResizeControls = guiMain.ResizeControls
 
 			self.GuiElems.Main = guiMain
+			self.GuiElems.Scale = windowScale
 			self.GuiElems.TopBar = guiMain.TopBar
 			self.GuiElems.Content = guiMain.Content
 			self.GuiElems.Line = guiMain.Content.Line
@@ -3054,12 +3090,12 @@ local function main()
 			if mode == 1 or mode == 2 then
 				self:StopTweens()
 				if mode == 1 then
-					self.GuiElems.Main:TweenSize(UDim2.new(0,self.SizeX,0,newVal and 20 or self.SizeY),Enum.EasingDirection.Out,Enum.EasingStyle.Quart,0.25,true)
+					self.GuiElems.Main:TweenSize(UDim2.new(0,self.SizeX,0,newVal and 20 or self.SizeY),Enum.EasingDirection.Out,Enum.EasingStyle.Back,0.40,true)
 				else
 					local maxY = sidesGui.AbsoluteSize.Y
 					local newPos = UDim2.new(0,self.PosX,0,newVal and math.min(maxY-20,self.PosY + self.SizeY - 20) or math.max(0,self.PosY - self.SizeY + 20))
 
-					self.GuiElems.Main:TweenPosition(newPos,Enum.EasingDirection.Out,Enum.EasingStyle.Quart,0.25,true)
+					self.GuiElems.Main:TweenPosition(newPos,Enum.EasingDirection.Out,Enum.EasingStyle.Back,0.40,true)
 					self.GuiElems.Main:TweenSize(UDim2.new(0,self.SizeX,0,newVal and 20 or self.SizeY),Enum.EasingDirection.Out,Enum.EasingStyle.Quart,0.25,true)
 				end
 				self.GuiElems.Minimize.ImageLabel.Image = newVal and "rbxassetid://5060023708" or "rbxassetid://5034768003"
@@ -3172,23 +3208,26 @@ local function main()
 
 			if not self.Aligned then
 				self:StopTweens()
-				local ti = TweenInfo.new(0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.InOut)
+				local ti = TweenInfo.new(0.34,Enum.EasingStyle.Quint,Enum.EasingDirection.In)
 				local closeTime = tick()
 				self.LastClose = closeTime
 				self.OpenPosition = self.GuiElems.Main.Position
 				local position = self.GuiElems.Main.Position
-				local closedPosition = position + UDim2.new(0,0,0,7)
+				local closedPosition = position + UDim2.new(0,0,0,12)
 
 				self:DoTween(self.GuiElems.Main,ti,{
 					Size = UDim2.new(0,self.SizeX,0,18),
 					Position = closedPosition
 				})
+				if self.GuiElems.Scale then
+					self:DoTween(self.GuiElems.Scale,ti,{Scale = 0.94})
+				end
 				self:DoTween(self.GuiElems.Title,ti,{TextTransparency = 1})
 				self:DoTween(self.GuiElems.Minimize.ImageLabel,ti,{ImageTransparency = 1})
 				self:DoTween(self.GuiElems.Close.ImageLabel,ti,{ImageTransparency = 1})
 				self:DoTween(self.GuiElems.TopBar,ti,{BackgroundTransparency = 1})
 				self:DoTween(self.GuiElems.Outlines,ti,{ImageTransparency = 1})
-				Lib.FastWait(0.24)
+				Lib.FastWait(0.36)
 				if closeTime ~= self.LastClose then return end
 			end
 
@@ -3213,16 +3252,17 @@ local function main()
 
 			if not self.Aligned then
 				self:StopTweens()
-				local ti = TweenInfo.new(0.2,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+				local ti = TweenInfo.new(0.30,Enum.EasingStyle.Quint,Enum.EasingDirection.In)
 
 				local closeTime = tick()
 				self.LastClose = closeTime
 
 				self:DoTween(self.GuiElems.Main,ti,{Size = UDim2.new(0,self.SizeX,0,20)})
+				if self.GuiElems.Scale then self:DoTween(self.GuiElems.Scale,ti,{Scale = 0.94}) end
 				self:DoTween(self.GuiElems.Title,ti,{TextTransparency = 1})
 				self:DoTween(self.GuiElems.Minimize.ImageLabel,ti,{ImageTransparency = 1})
 				self:DoTween(self.GuiElems.Close.ImageLabel,ti,{ImageTransparency = 1})
-				Lib.FastWait(0.2)
+				Lib.FastWait(0.32)
 				if closeTime ~= self.LastClose then return end
 
 				self:DoTween(self.GuiElems.TopBar,ti,{BackgroundTransparency = 1})
@@ -3322,27 +3362,33 @@ local function main()
 				else
 					if table.find(visibleWindows,window) then return end
 
-					-- Restore with a short, eased lift-and-expand transition.
+					-- Spring-style restore: lift, expand past the resting point,
+					-- then settle with a soft, damped-looking overshoot.
 					local mainFrame = window.GuiElems.Main
 					local targetPosition = window.OpenPosition or mainFrame.Position
 					window:StopTweens()
-					mainFrame.Position = targetPosition + UDim2.new(0,0,0,8)
+					mainFrame.Position = targetPosition + UDim2.new(0,0,0,14)
 					mainFrame.Size = UDim2.new(0,window.SizeX,0,18)
+					if window.GuiElems.Scale then window.GuiElems.Scale.Scale = 0.94 end
 					window.GuiElems.Title.TextTransparency = 1
 					window.GuiElems.Minimize.ImageLabel.ImageTransparency = 1
 					window.GuiElems.Close.ImageLabel.ImageTransparency = 1
 					window.GuiElems.TopBar.BackgroundTransparency = 1
 					window.GuiElems.Outlines.ImageTransparency = 1
-					local ti = TweenInfo.new(0.34,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
-					window:DoTween(mainFrame,ti,{
+					local springTi = TweenInfo.new(0.52,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
+					local fadeTi = TweenInfo.new(0.34,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+					window:DoTween(mainFrame,springTi,{
 						Size = UDim2.new(0,window.SizeX,0,size or window.SizeY),
 						Position = targetPosition
 					})
-					window:DoTween(window.GuiElems.Title,ti,{TextTransparency = 0})
-					window:DoTween(window.GuiElems.Minimize.ImageLabel,ti,{ImageTransparency = 0})
-					window:DoTween(window.GuiElems.Close.ImageLabel,ti,{ImageTransparency = 0})
-					window:DoTween(window.GuiElems.TopBar,ti,{BackgroundTransparency = 0})
-					window:DoTween(window.GuiElems.Outlines,ti,{ImageTransparency = 0})
+					if window.GuiElems.Scale then
+						window:DoTween(window.GuiElems.Scale,springTi,{Scale = 1})
+					end
+					window:DoTween(window.GuiElems.Title,fadeTi,{TextTransparency = 0})
+					window:DoTween(window.GuiElems.Minimize.ImageLabel,fadeTi,{ImageTransparency = 0})
+					window:DoTween(window.GuiElems.Close.ImageLabel,fadeTi,{ImageTransparency = 0})
+					window:DoTween(window.GuiElems.TopBar,fadeTi,{BackgroundTransparency = 0})
+					window:DoTween(window.GuiElems.Outlines,fadeTi,{ImageTransparency = 0})
 
 					window.SizeY = size or window.SizeY
 					window.OpenPosition = targetPosition
