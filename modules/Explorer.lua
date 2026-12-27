@@ -1869,6 +1869,54 @@ local function main()
 			return str
 		end
 
+		-- Generate a resilient Luau reference that waits for each child to replicate.
+		-- Services use GetService; all other instances use WaitForChild.
+		Explorer.GetWaitForChildPath = function(obj)
+			if not obj then return nil end
+
+			local chain = {}
+			local current = obj
+			while current and current ~= game do
+				table.insert(chain, 1, current)
+				current = current.Parent
+			end
+
+			if current ~= game then
+				return nil
+			end
+
+			local path = "game"
+			for index = 1, #chain do
+				local instance = chain[index]
+				local className = instance.ClassName
+				if instance.Parent == game and API.Classes[className] and API.Classes[className].Tags.Service then
+					path = path .. ':GetService("' .. Lib.FormatLuaString(className) .. '")'
+				else
+					path = path .. ':WaitForChild("' .. Lib.FormatLuaString(instance.Name) .. '")'
+				end
+			end
+
+			return path
+		end
+
+		context:Register("COPY_WAITFORCHILD_PATH", {Name = "Copy WaitForChild Path", OnClick = function()
+			local sList = selection.List
+			if #sList == 1 then
+				local path = Explorer.GetWaitForChildPath(sList[1].Obj)
+				if path then env.setclipboard(path) end
+			elseif #sList > 1 then
+				local result = {"{"}
+				for index = 1, #sList do
+					local path = Explorer.GetWaitForChildPath(sList[index].Obj)
+					if path then
+						result[#result + 1] = "\\t" .. path .. ","
+					end
+				end
+				result[#result + 1] = "}"
+				env.setclipboard(table.concat(result, "\\n"))
+			end
+		end})
+
 		context:Register("COPY_PATH",{Name = "Copy Path", IconMap = Explorer.LegacyClassIcons, Icon = 50, OnClick = function()
 			local sList = selection.List
 			if #sList == 1 then
