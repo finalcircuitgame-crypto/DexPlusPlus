@@ -19,6 +19,8 @@ For specific versions, go to [releases](https://github.com/finalcircuitgame-cryp
 - Add **Copy GetDescendants Loop** to generate a recursive descendant iteration snippet.
 - Add **Copy Instance Inspector** to print an instance's name, class, full path, and attributes.
 
+All five actions copy ready-to-edit Luau snippets to your clipboard from the Explorer context menu.
+
 ## v1.0.12 (Motion and UX refresh)
 
 - Add eased hover, press, and release feedback to shared buttons.
