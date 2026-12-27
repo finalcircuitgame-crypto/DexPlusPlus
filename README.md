@@ -13,12 +13,12 @@ loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
 
-## v1.0.17 (Expose Explorer developer actions)
+## v1.0.17 (Explorer Developer Quick Actions)
 
-- Fetch feature modules from the live `main` branch instead of pinning downloads to a release tag.
-- Add GitHub Raw and jsDelivr fallback with three retries per provider and cache-busting query parameters.
-- Validate source before compilation and report provider-specific failures.
-- Keep validated local module copies as an offline fallback, rather than preferring potentially stale cache entries.
+- Expose the developer copy actions in the Explorer right-click menu when one instance is selected.
+- Add Copy IsA Guard, Copy GetChildren Loop, Copy GetDescendants Loop, Copy Instance Inspector, and Copy Hierarchy Audit.
+- Keep Copy WaitForChild Path available alongside the new actions.
+- Show these actions only when clipboard support is available.
 
 ## v1.0.14 (Hierarchy Audit)
 
