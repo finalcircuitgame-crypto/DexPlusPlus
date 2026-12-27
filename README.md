@@ -1,6 +1,6 @@
-# Dex++ v1.0.17
+# Dex++ v1.0.18
 
-Latest release: **v1.0.17**
+Latest release: **v1.0.18**
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -13,7 +13,7 @@ loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
 
-## v1.0.17 (Explorer Developer Quick Actions)
+## v1.0.18 (Fluid interaction animations)
 
 - Expose the developer copy actions in the Explorer right-click menu when one instance is selected.
 - Add Copy IsA Guard, Copy GetChildren Loop, Copy GetDescendants Loop, Copy Instance Inspector, and Copy Hierarchy Audit.
@@ -165,4 +165,5 @@ Every donation is highly apreciated, this is compeletely optional.
 - [Cazan](https://github.com/Cazzanos) – Helped me develop the Model Viewer  
 - [Moon](https://github.com/LorekeeperZinnia/Dex) – Original Dex Explorer  
 - [Toon](https://github.com/Toon-arch) – Contributor and IY's Dex parts and components
+
 
