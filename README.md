@@ -5,7 +5,7 @@ Latest release: **v1.0.15**
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
 
-Dex++ is an extended version of Moon's Dex, made to fulfill some Moon's Dex prophecy.
+Dex++ is a modular extended version of Moon's Dex, made to fulfill some Moon's Dex prophecy.
 
 ## Latest Version Script
 ```lua
