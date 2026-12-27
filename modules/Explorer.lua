@@ -1984,6 +1984,76 @@ local function main()
 			})
 		end})
 
+		-- Generate a bounded hierarchy audit for the selected instance.
+		-- The generated script reports class counts, duplicate sibling names,
+		-- physical-part flags, and disabled scripts without flooding the output.
+		context:Register("COPY_HIERARCHY_AUDIT", {Name = "Copy Hierarchy Audit", OnClick = function()
+			local obj, path = getSingleSelectedReference()
+			if not obj or not path then return end
+			copyGeneratedSnippet({
+				"local root = " .. path,
+				"local MAX_NODES = 2000",
+				"local queue = {{Instance = root, Depth = 0}}",
+				"local head = 1",
+				"local truncated = false",
+				"local classCounts = {}",
+				"local duplicateNames = {}",
+				"local parts = {Total = 0, Anchored = 0, NonCollidable = 0, Transparent = 0}",
+				"local scripts = {Total = 0, Disabled = 0}",
+				"",
+				'print("--- Hierarchy Audit: " .. root:GetFullName() .. " ---")',
+				"while head <= #queue do",
+				"\tlocal item = queue[head]",
+				"\thead += 1",
+				"\tlocal instance = item.Instance",
+				"\tlocal className = instance.ClassName",
+				"\tclassCounts[className] = (classCounts[className] or 0) + 1",
+				"\tprint(string.rep(\"  \", item.Depth) .. instance.Name .. \" [\" .. className .. \"]\")",
+				"\tif instance:IsA(\"BasePart\") then",
+				"\t\tparts.Total += 1",
+				"\t\tif instance.Anchored then parts.Anchored += 1 end",
+				"\t\tif not instance.CanCollide then parts.NonCollidable += 1 end",
+				"\t\tif instance.Transparency > 0 then parts.Transparent += 1 end",
+				"\telseif instance:IsA(\"BaseScript\") then",
+				"\t\tscripts.Total += 1",
+				"\t\tif instance.Disabled then scripts.Disabled += 1 end",
+				"\tend",
+				"\tlocal children = instance:GetChildren()",
+				"\tlocal siblingNames = {}",
+				"\tfor _, child in ipairs(children) do",
+				"\t\tsiblingNames[child.Name] = (siblingNames[child.Name] or 0) + 1",
+				"\tend",
+				"\tfor name, count in pairs(siblingNames) do",
+				"\t\tif count > 1 then",
+				"\t\t\ttable.insert(duplicateNames, instance:GetFullName() .. \" / \" .. name .. \" (x\" .. count .. \")\")",
+				"\t\tend",
+				"\tend",
+				"\tfor _, child in ipairs(children) do",
+				"\t\tif #queue < MAX_NODES then",
+				"\t\t\ttable.insert(queue, {Instance = child, Depth = item.Depth + 1})",
+				"\t\telse",
+				"\t\t\ttruncated = true",
+				"\t\tend",
+				"\tend",
+				"end",
+				"",
+				'print("--- Class counts ---")',
+				"local classes = {}",
+				"for className in pairs(classCounts) do table.insert(classes, className) end",
+				"table.sort(classes)",
+				"for _, className in ipairs(classes) do",
+				"\tprint(className .. \": \" .. classCounts[className])",
+				"end",
+				'print(("Parts: %d total | %d anchored | %d non-collidable | %d transparent"):format(parts.Total, parts.Anchored, parts.NonCollidable, parts.Transparent))',
+				'print(("Scripts: %d total | %d disabled"):format(scripts.Total, scripts.Disabled))',
+				'if #duplicateNames > 0 then',
+				'\ttable.sort(duplicateNames)',
+				'\twarn("Duplicate sibling names: " .. table.concat(duplicateNames, " | "))',
+				'end',
+				'if truncated then warn("Hierarchy audit stopped at " .. MAX_NODES .. " instances.") end'
+			})
+		end})
+
 		context:Register("COPY_PATH",{Name = "Copy Path", IconMap = Explorer.LegacyClassIcons, Icon = 50, OnClick = function()
 			local sList = selection.List
 			if #sList == 1 then
