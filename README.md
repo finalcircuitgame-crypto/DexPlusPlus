@@ -1,4 +1,4 @@
-# Dex++ v1.0.13
+# Dex++ v1.0.14
 
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
@@ -11,7 +11,7 @@ loadstring(game:HttpGet("https://github.com/finalcircuitgame-crypto/DexPlusPlus/
 ```
 For specific versions, go to [releases](https://github.com/finalcircuitgame-crypto/DexPlusPlus/releases).
 
-## v1.0.13 (Developer Quick Actions)
+## v1.0.14 (Hierarchy Audit)\n\n- Add **Copy Hierarchy Audit** to generate a bounded, ready-to-run audit script for a selected instance and its descendants. It prints the hierarchy, class totals, duplicate sibling names, BasePart configuration counts, and disabled-script counts. The scan is capped at 2,000 instances to keep output and runtime manageable.\n\n## v1.0.13 (Developer Quick Actions)
 
 - Add **Copy WaitForChild Path** to generate replication-friendly instance references, including multi-selection.
 - Add **Copy IsA Guard** to generate a class-checked Luau snippet for the selected instance.
