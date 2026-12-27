@@ -1,6 +1,6 @@
 ## v1.0.19 (Spring motion system)
 
-- Publish Dex++ v1.0.19 [publish-release:v1.0.19]
+- Publish Dex++ v1.0.19 [publish-release:v1.0.19] (final release build)
 
 - Add tactile button compression and spring-backed hover/release scale motion.
 - Give floating windows a lifted, expanding open animation with a gentle overshoot and synchronized fade.
