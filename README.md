@@ -1,5 +1,7 @@
 # Dex++ v1.0.14
 
+Latest release: **v1.0.14**
+
 **Developed by MasterDevelopments.**
 ![Preview](./preview.png)
 
