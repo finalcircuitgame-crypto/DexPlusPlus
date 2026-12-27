@@ -125,14 +125,14 @@ Here are the features that were added/fixed in Dex++
 
 1. Download this repository.
 2. Ensure you have Python 3.9 or newer.
-3. Run `python build.py` from the repository root. This generates `loader.lua`.
+3. Run `python build.py` from the repository root. This generates `loader.lua` plus a tiny `out.lua` compatibility shim.
 4. Run `python build.py --check` to verify that the generated loader matches the source files.
 
-The builder verifies that every module listed in `Main.ModuleList` exists, but does not embed module source. The loader downloads each module from the matching version tag. `loader.lua` is generated and intentionally ignored by Git; edit the source files instead.
+The builder verifies that every module listed in `Main.ModuleList` exists, but does not embed module source. The loader downloads each module from the matching version tag. `loader.lua` and the compatibility shim are generated and intentionally ignored by Git; edit the source files instead.
 
 ### Release automation
 
-GitHub Actions builds and verifies `loader.lua` on pushes and pull requests. When a GitHub Release is published, the workflow attaches the lightweight loader to that release. Feature modules remain separate files in the same version tag and are fetched on demand at startup.
+GitHub Actions builds and verifies `loader.lua` on pushes and pull requests. When a GitHub Release is published, the workflow attaches the lightweight loader to that release. Feature modules remain separate files in the same version tag and are fetched on demand at startup. The release also includes a tiny `out.lua` shim so older install snippets continue to work without restoring the monolithic bundle.
 
 ## About Dex Roadmap
 The concept of the Dex roadmap is amazing, however neither me nor Moon have the ability to fulfil the full roadmap. I did have added few stuffs in my fork but mostly of them are beyond my limit and i did this project for fun.
