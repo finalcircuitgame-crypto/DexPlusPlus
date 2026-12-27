@@ -2660,6 +2660,9 @@ local function main()
 			local topBarFrame = guiMain.TopBar
 			topBarFrame.BackgroundColor3 = Color3.fromRGB(29,35,49)
 			topBarFrame.BorderSizePixel = 0
+			local topBarCorner = topBarFrame:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
+			topBarCorner.CornerRadius = UDim.new(0,10)
+			topBarCorner.Parent = topBarFrame
 			local titleLabel = topBarFrame.Title
 			titleLabel.Font = Enum.Font.GothamSemibold
 			titleLabel.TextColor3 = theme.Text
@@ -3502,6 +3505,9 @@ local function main()
 				{5,"Frame",{BackgroundColor3=Color3.new(0.14117647707462,0.14117647707462,0.14117647707462),BorderSizePixel=0,Name="Line",Parent={4},Size=UDim2.new(1,0,0,1),}},
 			})
 			leftSide.Frame = leftFrame
+			leftFrame.BackgroundColor3 = theme.MainColor2
+			leftFrame.Resizer.BackgroundColor3 = theme.Button
+			leftFrame.Resizer.Line.BackgroundColor3 = theme.Border
 			leftFrame.Position = UDim2.new(0,-leftSide.Width-10,0,0)
 			leftSide.WindowResizer = leftFrame.WindowResizer
 			leftFrame.WindowResizer.Parent = nil
@@ -3515,6 +3521,9 @@ local function main()
 				{5,"Frame",{BackgroundColor3=Color3.new(0.14117647707462,0.14117647707462,0.14117647707462),BorderSizePixel=0,Name="Line",Parent={4},Size=UDim2.new(1,0,0,1),}},
 			})
 			rightSide.Frame = rightFrame
+			rightFrame.BackgroundColor3 = theme.MainColor2
+			rightFrame.Resizer.BackgroundColor3 = theme.Button
+			rightFrame.Resizer.Line.BackgroundColor3 = theme.Border
 			rightFrame.Position = UDim2.new(1,10,0,0)
 			rightSide.WindowResizer = rightFrame.WindowResizer
 			rightFrame.WindowResizer.Parent = nil
